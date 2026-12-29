@@ -32,7 +32,7 @@ class Forecast(
     fun hourAt(time: Instant): ForecastHour? {
         val fullHour = Instant.ofEpochSecond((time.epochSecond + 1800).floorDiv(3600L) * 3600)
         return hours.find { it.time == fullHour }
-            ?: hours.first().takeIf { it.time > time && it.time <= time + Duration.ofHours(1) }
+            ?: hours.firstOrNull()?.takeIf { it.time > time && it.time <= time + Duration.ofHours(1) }
     }
 }
 
@@ -74,7 +74,9 @@ private class MosmixHandler : DefaultHandler2() {
                 val kelvin = temperatures[index]?.takeIf { it in 173.0..333.0 }
                 // In Hundertsteln gerechnet, sonst wird aus 280,65 K einmal 7 und einmal 8 °C.
                 val celsius = kelvin?.let { (((it * 100).roundToInt() - 27_315) / 100.0).roundToInt() }
-                ForecastHour(time, celsius, codes[index]?.toInt(), cloudCovers[index]?.takeIf { it in 0.0..100.0 })
+                // NaN.toInt() wäre 0 und damit ein gültiger Code des DWD.
+                val code = codes[index]?.takeIf { it in 0.0..99.0 }?.roundToInt()
+                ForecastHour(time, celsius, code, cloudCovers[index]?.takeIf { it in 0.0..100.0 })
             }
         require(hours.isNotEmpty())
         return Forecast(requireNotNull(run), hours)
@@ -118,11 +120,13 @@ private class MosmixHandler : DefaultHandler2() {
             "IssueTime" -> run = Instant.parse(text.trim())
             "TimeStep" -> times += Instant.parse(text.trim())
             // Ein fehlender Wert ist ein Strich.
-            "value" -> values[element] = text.trim().split(Regex("\\s+")).map { it.toDoubleOrNull() }
+            "value" -> if (element in NEEDED) values[element] = text.trim().split(Regex("\\s+")).map { it.toDoubleOrNull() }
+            "Forecast" -> element = null
         }
     }
 
     private companion object {
         const val DWD = "https://opendata.dwd.de/weather/lib/pointforecast_dwd_extension_V1_0.xsd"
+        val NEEDED = setOf("TTT", "ww", "Neff")
     }
 }

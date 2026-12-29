@@ -110,8 +110,18 @@ class WeatherRepositoryTest {
 
     @Test
     fun `nonsense instead of a number counts as missing`() {
-        val hours = load(zip(kml(temperatures = "NaN 1e999 0.00 abc", cloudCovers = "NaN -5.00 101.00 0.00"))).hours
+        val hours =
+            load(
+                zip(
+                    kml(
+                        temperatures = "NaN 1e999 0.00 abc",
+                        codes = "NaN 1e999 -1.00 abc",
+                        cloudCovers = "NaN -5.00 101.00 0.00",
+                    ),
+                ),
+            ).hours
         assertEquals(listOf(null, null, null, null), hours.map { it.celsius })
+        assertEquals(listOf(null, null, null, null), hours.map { it.code })
         assertEquals(listOf(null, null, null, 0.0), hours.map { it.cloudCover })
     }
 

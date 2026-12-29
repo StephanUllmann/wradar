@@ -56,5 +56,5 @@ internal fun distanceKm(
     val north = Math.toRadians(other.latitude - one.latitude)
     val east = Math.toRadians(other.longitude - one.longitude)
     val shrink = cos(Math.toRadians(one.latitude)) * cos(Math.toRadians(other.latitude))
-    return 2 * 6371 * asin(sqrt(sin(north / 2).pow(2) + shrink * sin(east / 2).pow(2)))
+    return 2 * 6371 * asin(sqrt(sin(north / 2).pow(2) + shrink * sin(east / 2).pow(2)).coerceAtMost(1.0))
 }
