@@ -1,5 +1,6 @@
 package io.github.stephanullmann.wradar.state
 
+import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.stephanullmann.wradar.data.Position
@@ -20,9 +21,8 @@ import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.IOException
+import java.net.SocketTimeoutException
 import java.time.Duration
-import java.time.Instant
-import java.time.InstantSource
 
 /** Der Ausschnitt, den die Karte zeigen soll. */
 sealed interface Viewport {
@@ -56,14 +56,17 @@ data class MapUiState(
 class MapViewModel(
     private val positions: Flow<Position>,
     private val online: Flow<Boolean>,
-    private val loadRadar: suspend (now: Instant) -> RadarImage,
-    private val clock: InstantSource = InstantSource.system(),
+    private val loadRadar: suspend () -> RadarImage,
+    /** Zeit seit dem Start des Geräts. Anders als die Uhrzeit lässt sie sich nicht verstellen. */
+    private val elapsedMillis: () -> Long = SystemClock::elapsedRealtime,
 ) : ViewModel() {
     private val mutableUiState = MutableStateFlow(MapUiState())
     val uiState: StateFlow<MapUiState> = mutableUiState.asStateFlow()
 
     private var lastPosition: Position? = null
-    private var nextRadarLoad = Instant.EPOCH
+    private var nextRadarLoad = 0L
+    private var radarOutdatedAt = 0L
+    private var retriedRadarSoon = false
 
     /**
      * Lädt Radarbilder, solange jemand zuhört und ein Netz da ist. Die kurze Nachfrist überbrückt das Drehen des
@@ -86,32 +89,42 @@ class MapViewModel(
 
     private suspend fun keepRadarCurrent() {
         while (true) {
-            // Die Obergrenze zählt, wenn jemand die Uhr des Geräts zurückgestellt hat.
-            delay(untilMillis(nextRadarLoad).coerceAtMost(REFRESH_INTERVAL.toMillis()))
+            delay(nextRadarLoad - elapsedMillis())
             val pause =
                 try {
-                    val image = loadRadar(clock.instant())
-                    mutableUiState.update { it.copy(radar = image, radarOutdated = false, radarFailed = false) }
+                    onRadarLoaded(loadRadar())
+                    retriedRadarSoon = false
                     REFRESH_INTERVAL
                 } catch (_: RadarUnavailableException) {
                     onRadarFailed()
+                    retriedRadarSoon = false
+                    REFRESH_INTERVAL
+                } catch (_: SocketTimeoutException) {
+                    onRadarFailed()
                     REFRESH_INTERVAL
                 } catch (_: IOException) {
-                    // Der DWD hat nicht geantwortet, oft nur ein Funkloch. Dann lohnt sich ein früherer Versuch.
+                    // Der DWD hat nicht geantwortet, oft nur ein Funkloch. Dann lohnt sich ein einziger früher Versuch.
                     onRadarFailed()
-                    RETRY_INTERVAL
+                    if (retriedRadarSoon) REFRESH_INTERVAL else RETRY_INTERVAL.also { retriedRadarSoon = true }
                 }
-            nextRadarLoad = clock.instant() + pause
+            nextRadarLoad = elapsedMillis() + pause.toMillis()
+        }
+    }
+
+    private fun onRadarLoaded(image: RadarImage) {
+        val untilOutdated = OUTDATED_AFTER - image.age
+        radarOutdatedAt = elapsedMillis() + untilOutdated.toMillis()
+        mutableUiState.update {
+            it.copy(radar = image, radarOutdated = !untilOutdated.isPositive, radarFailed = false)
         }
     }
 
     private suspend fun markWhenOutdated(image: RadarImage?) {
         if (image == null) return
-        delay(untilMillis(image.time + OUTDATED_AFTER))
-        mutableUiState.update { it.copy(radarOutdated = true) }
+        delay(radarOutdatedAt - elapsedMillis())
+        // Im selben Augenblick kann schon ein neues Bild angekommen sein.
+        mutableUiState.update { if (it.radar === image) it.copy(radarOutdated = true) else it }
     }
-
-    private fun untilMillis(time: Instant): Long = Duration.between(clock.instant(), time).toMillis()
 
     private fun onRadarFailed() = mutableUiState.update { it.copy(radarFailed = true) }
 

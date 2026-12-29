@@ -15,8 +15,10 @@ import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.SocketException
+import java.net.SocketTimeoutException
 import java.net.URL
 import java.net.UnknownHostException
+import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.CountDownLatch
 
@@ -30,6 +32,7 @@ class RadarRepositoryTest {
         type: String = "image/png",
         status: Int = 200,
         warning: String? = null,
+        serverTime: Instant? = now,
     ): (URL) -> HttpURLConnection =
         {
             object : FakeConnection(it) {
@@ -37,20 +40,28 @@ class RadarRepositoryTest {
 
                 override fun getContentType() = type
 
+                override fun getDate() = serverTime?.toEpochMilli() ?: 0
+
                 override fun getHeaderField(name: String) = warning.takeIf { name == "Warning" }
 
                 override fun getInputStream() = body.inputStream()
             }
         }
 
-    private fun xml(code: String) =
-        answer(
-            """<ServiceExceptionReport version="1.3.0"><ServiceException code="$code"/></ServiceExceptionReport>"""
-                .toByteArray(),
-            type = "text/xml;charset=UTF-8",
-        )
+    private fun xml(
+        code: String,
+        serverTime: Instant? = now,
+    ) = answer(
+        """<ServiceExceptionReport version="1.3.0"><ServiceException code="$code"/></ServiceExceptionReport>"""
+            .toByteArray(),
+        type = "text/xml;charset=UTF-8",
+        serverTime = serverTime,
+    )
 
-    private fun load(respond: (time: String) -> (URL) -> HttpURLConnection): RadarImage {
+    private fun load(
+        deviceTime: Instant = now,
+        respond: (time: String) -> (URL) -> HttpURLConnection,
+    ): RadarImage {
         val repository =
             RadarRepository { url ->
                 val parameters = url.query.split("&").associate { it.substringBefore("=") to it.substringAfter("=") }
@@ -60,7 +71,7 @@ class RadarRepositoryTest {
                 requests += time
                 respond(time)(url)
             }
-        return runBlocking { repository.newestMeasurement(now) }
+        return runBlocking { repository.newestMeasurement(deviceTime) }
     }
 
     private fun assertUnavailable(respond: (URL) -> HttpURLConnection) {
@@ -73,7 +84,67 @@ class RadarRepositoryTest {
         val image = load { answer(png) }
         assertEquals(listOf("2026-12-29T08:45:00Z"), requests)
         assertEquals(Instant.parse("2026-12-29T08:45:00Z"), image.time)
+        assertEquals(Duration.ofSeconds(125), image.age)
         assertArrayEquals(png, image.png)
+    }
+
+    @Test
+    fun `finds the newest measurement although the device clock is slow`() {
+        // Der DWD liefert auch die Messung von vor einer Stunde anstandslos.
+        val image = load(deviceTime = now.minusSeconds(3600)) { answer(png) }
+        assertEquals(listOf("2026-12-29T07:45:00Z", "2026-12-29T08:45:00Z"), requests)
+        assertEquals(Instant.parse("2026-12-29T08:45:00Z"), image.time)
+        assertEquals(Duration.ofSeconds(125), image.age)
+    }
+
+    @Test
+    fun `finds the newest measurement although the device clock is fast`() {
+        val image =
+            load(deviceTime = now.plusSeconds(3600)) {
+                if (it > "2026-12-29T08:40:00Z") xml("InvalidDimensionValue") else answer(png)
+            }
+        assertEquals(listOf("2026-12-29T09:45:00Z", "2026-12-29T08:45:00Z", "2026-12-29T08:40:00Z"), requests)
+        assertEquals(Instant.parse("2026-12-29T08:40:00Z"), image.time)
+        assertEquals(Duration.ofSeconds(425), image.age)
+    }
+
+    @Test
+    fun `falls back to the device clock without a server time`() {
+        val image =
+            load {
+                if (it > "2026-12-29T08:40:00Z") {
+                    xml("InvalidDimensionValue", serverTime = null)
+                } else {
+                    answer(png, serverTime = null)
+                }
+            }
+        assertEquals(Instant.parse("2026-12-29T08:40:00Z"), image.time)
+        assertEquals(Duration.ofSeconds(425), image.age)
+    }
+
+    @Test
+    fun `tells a slow server from a missing connection`() {
+        assertThrows(SocketTimeoutException::class.java) {
+            load {
+                { url ->
+                    object : FakeConnection(url) {
+                        override fun getResponseCode() = throw SocketTimeoutException()
+                    }
+                }
+            }
+        }
+        val missing =
+            assertThrows(IOException::class.java) {
+                load {
+                    { url ->
+                        object : FakeConnection(url) {
+                            override fun connect() = throw SocketTimeoutException()
+                        }
+                    }
+                }
+            }
+        assertFalse(missing is SocketTimeoutException)
+        assertFalse(missing is RadarUnavailableException)
     }
 
     @Test
