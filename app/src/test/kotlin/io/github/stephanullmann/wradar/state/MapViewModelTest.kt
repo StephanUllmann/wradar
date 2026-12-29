@@ -569,6 +569,21 @@ class MapViewModelTest {
     }
 
     @Test
+    fun `a read failure during a rename keeps every marker and reports a failed save`() {
+        addMarker("Zuhause")
+        addMarker("Garten", potsdam)
+        val home = markers.markers.first()
+        viewModel.onMapTapped(home.id)
+        viewModel.onRename(home)
+        markerFile.writeText("Unsinn")
+        viewModel.onNameConfirmed("Wohnung")
+        assertTrue(markers.saveFailed)
+        assertEquals(listOf("Zuhause", "Garten"), names)
+        assertEquals(home, markers.selected)
+        assertEquals("Unsinn", markerFile.readText())
+    }
+
+    @Test
     fun `says that the markers are unreadable until a new one is saved`() {
         markerFile.writeText("Unsinn")
         val restarted = createViewModel(connection) { awaitCancellation() }

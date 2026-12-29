@@ -228,9 +228,7 @@ class MapViewModel(
                 changeMarkers { all -> all.map { if (it.id == dialog.marker.id) it.copy(name = name) else it } }
             }
 
-            else -> {
-                Unit
-            }
+            else -> return
         }
     }
 

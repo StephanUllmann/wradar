@@ -84,6 +84,18 @@ class MarkerStoreTest {
         }
 
     @Test
+    fun `a previous warning does not allow discarding a later file`() =
+        runTest {
+            file.writeText("Unsinn")
+            assertFails { store.read() }
+            store.change { it + home }
+            file.writeText("Neuer Fehler")
+            assertFails { store.change { it + garden } }
+            assertEquals("Neuer Fehler", file.readText())
+            assertEquals("Unsinn", setAside().single().readText())
+        }
+
+    @Test
     fun `a failed save changes nothing`() =
         runTest {
             store.change { listOf(home) }
@@ -94,6 +106,7 @@ class MarkerStoreTest {
             assertEquals(before, file.readText())
 
             file.writeText("Unsinn")
+            assertFails { store.read() }
             assertFails { store.change { it + garden } }
             assertEquals("Unsinn", file.readText())
             assertTrue(setAside().isEmpty())

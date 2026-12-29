@@ -29,9 +29,18 @@ class MarkerStore(
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     private val access = Mutex()
+    private var unreadableAtStart = false
 
     /** Wirft eine IOException, wenn es die Datei gibt, sie sich aber nicht lesen lässt. */
-    suspend fun read(): List<Marker> = access.withLock { withContext(dispatcher) { readFile() } }
+    suspend fun read(): List<Marker> =
+        access.withLock {
+            try {
+                withContext(dispatcher) { readFile() }.also { unreadableAtStart = false }
+            } catch (error: IOException) {
+                unreadableAtStart = true
+                throw error
+            }
+        }
 
     /**
      * Ändert, was wirklich in der Datei steht, und liefert den neuen Stand. So geht auch dann nichts verloren, wenn
@@ -43,10 +52,15 @@ class MarkerStore(
                 val stored =
                     try {
                         readFile()
-                    } catch (_: IOException) {
+                    } catch (error: IOException) {
+                        // Nur nach der Warnung beim Start dürfen wir mit einer leeren Liste neu anfangen.
+                        if (!unreadableAtStart) throw error
                         null
                     }
-                change(stored.orEmpty()).also { replaceFile(it, unreadable = stored == null) }
+                change(stored.orEmpty()).also {
+                    replaceFile(it, unreadable = stored == null)
+                    unreadableAtStart = false
+                }
             }
         }
 
