@@ -3,6 +3,9 @@
 .kotlin/
 build/
 
+# Mitgelieferte Karte, lädt der Build selbst
+app/map-package/
+
 # Rechnerabhängig: Android Studio und Pfad zum Android SDK
 .idea/
 *.iml

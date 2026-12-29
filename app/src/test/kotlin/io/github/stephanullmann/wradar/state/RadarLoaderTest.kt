@@ -80,6 +80,8 @@ class RadarLoaderTest {
             },
             loadImage = ::request,
             radarCache = RadarCache(directory, bootCount, dispatcher),
+            installMap = { true },
+            recheckTiles = {},
             elapsedMillis = ::elapsedMillis,
         )
 

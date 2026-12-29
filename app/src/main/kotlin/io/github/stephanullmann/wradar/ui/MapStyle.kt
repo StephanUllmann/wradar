@@ -5,10 +5,7 @@ import io.github.stephanullmann.wradar.data.Position
 import io.github.stephanullmann.wradar.data.RadarBounds
 import org.maplibre.android.geometry.LatLngQuad
 import org.maplibre.android.maps.Style
-import org.maplibre.android.style.expressions.Expression.coalesce
-import org.maplibre.android.style.expressions.Expression.get
 import org.maplibre.android.style.layers.PropertyFactory.rasterOpacity
-import org.maplibre.android.style.layers.PropertyFactory.textField
 import org.maplibre.android.style.layers.RasterLayer
 import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.ImageSource
@@ -19,20 +16,6 @@ import kotlin.math.exp
 private const val RADAR_ID = "radar"
 private const val RADAR_OPACITY = 0.7f
 private const val EARTH_RADIUS_METERS = 6_378_137.0
-
-/** Der Stil bevorzugt englische Namen. Straßennummern haben kein „name“ in ihrer Beschriftung und bleiben. */
-fun Style.useGermanNames() {
-    // Den deutschen Namen führen die Kartendaten mal im einen, mal im anderen Feld.
-    val germanName = textField(coalesce(get("name:de"), get("name_de"), get("name")))
-    layers
-        .filterIsInstance<SymbolLayer>()
-        .filter {
-            "name" in
-                it.textField.expression
-                    ?.toString()
-                    .orEmpty()
-        }.forEach { it.setProperties(germanName) }
-}
 
 /** Legt das Radarbild unter die Beschriftung der Karte. Ohne Bild verschwindet es. */
 fun Style.showRadar(image: Bitmap?) {

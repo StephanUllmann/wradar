@@ -34,12 +34,11 @@ import org.maplibre.android.maps.MapLibreMap.OnCameraMoveStartedListener.REASON_
 import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
-import org.maplibre.android.offline.OfflineManager
+import org.maplibre.android.tile.TileOperation
 import java.io.IOException
 import java.nio.ByteBuffer
 
-private const val STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
-private const val MAP_CACHE_BYTES = 200L * 1024 * 1024
+private const val STYLE_URL = "asset://map/style.json"
 private const val VISIBLE_WIDTH_METERS = 100_000.0
 private val GERMANY = LatLngBounds.from(latNorth = 55.1, lonEast = 15.1, latSouth = 47.2, lonWest = 5.8)
 
@@ -47,6 +46,7 @@ private val GERMANY = LatLngBounds.from(latNorth = 55.1, lonEast = 15.1, latSout
 @Composable
 fun EmbeddedMap(
     viewport: Viewport,
+    mapReady: Boolean,
     viewModel: MapViewModel,
     onRadarShown: (ShownRadar?) -> Unit,
     modifier: Modifier = Modifier,
@@ -60,8 +60,13 @@ fun EmbeddedMap(
     AndroidView(factory = { mapView }, modifier = modifier.onSizeChanged { size = it })
 
     LaunchedEffect(mapView) {
-        mapView.addOnDidFailLoadingMapListener { viewModel.onMapFailed() }
-        mapView.addOnDidFinishLoadingStyleListener { viewModel.onMapLoaded() }
+        mapView.addOnTileActionListener { operation, _, _, _, _, _, _ ->
+            when (operation) {
+                TileOperation.Error -> viewModel.onTileFailed()
+                TileOperation.LoadFromNetwork -> viewModel.onTileLoaded()
+                else -> Unit
+            }
+        }
         mapView.getMapAsync { loadedMap ->
             loadedMap.addOnCameraMoveStartedListener { reason ->
                 if (reason == REASON_API_GESTURE) {
@@ -71,12 +76,14 @@ fun EmbeddedMap(
             loadedMap.addOnCameraIdleListener {
                 loadedMap.cameraPosition.let { viewModel.onCameraIdle(it.center(), it.zoom) }
             }
-            loadedMap.setStyle(STYLE_URL) {
-                it.useGermanNames()
-                style = it
-            }
             map = loadedMap
         }
+    }
+
+    // Erst mit dem richtigen Ausschnitt, sonst fragt MapLibre zuerst Kacheln für den Golf von Guinea an.
+    val hasViewport = shownViewport != null
+    LaunchedEffect(map, mapReady, hasViewport) {
+        if (mapReady && hasViewport) map?.setStyle(STYLE_URL) { style = it }
     }
 
     LaunchedEffect(style) {
@@ -155,8 +162,6 @@ private fun rememberMapView(): MapView {
             MapLibre.getInstance(context)
             // MapLibre protokolliert sonst die Adressen der Kartenkacheln, und die verraten den Standort.
             Logger.setVerbosity(Logger.NONE)
-            // MapLibre merkt sich die Grenze nicht und beginnt nach jedem Start wieder bei 50 MB.
-            OfflineManager.getInstance(context).setMaximumAmbientCacheSize(MAP_CACHE_BYTES, null)
             val options =
                 MapLibreMapOptions
                     .createFromAttributes(context)

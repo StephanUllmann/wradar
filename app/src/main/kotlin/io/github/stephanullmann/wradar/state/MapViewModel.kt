@@ -46,6 +46,8 @@ sealed interface Viewport {
 data class MapUiState(
     val viewport: Viewport = Viewport.Germany,
     val online: Boolean = true,
+    /** Erst dann darf die Karte Kacheln anfragen. Vorher holte sie aus dem Netz, was die App gerade einspielt. */
+    val mapReady: Boolean = false,
     val mapFailed: Boolean = false,
 )
 
@@ -59,6 +61,8 @@ class MapViewModel(
     loadNewest: suspend (now: Instant, known: Instant?) -> NewestMeasurement,
     loadImage: suspend (RadarFrame) -> ByteArray,
     radarCache: RadarCache,
+    private val installMap: suspend () -> Boolean,
+    private val recheckTiles: suspend () -> Unit,
     /** Zeit seit dem Start des Geräts. Anders als die Uhrzeit lässt sie sich nicht verstellen. */
     private val elapsedMillis: () -> Long = SystemClock::elapsedRealtime,
 ) : ViewModel() {
@@ -70,6 +74,15 @@ class MapViewModel(
 
     private val loader = RadarLoader(mutableRadar, loadNewest, loadImage, radarCache, elapsedMillis)
     private var lastPosition: Position? = null
+    private var mapInstalled = false
+
+    init {
+        // Hier und nicht in der Oberfläche, damit das Drehen des Geräts das Einspielen nicht abbricht.
+        viewModelScope.launch {
+            mapInstalled = withTimeoutOrNull(MAX_INSTALL_MS) { installMap() } ?: false
+            mutableUiState.update { it.copy(mapReady = true) }
+        }
+    }
 
     /**
      * Lädt Radarbilder und spielt sie ab, solange jemand zuhört. Die kurze Nachfrist überbrückt das Drehen des Geräts,
@@ -87,6 +100,11 @@ class MapViewModel(
             launch { positions.collect(::onPosition) }
             launch { connection.collect { value -> mutableUiState.update { it.copy(online = value != Connection.NONE) } } }
             launch { radarUpdates.collect {} }
+            launch {
+                // Ohne Netz ließe sich nichts prüfen, und die gespeicherten Kacheln wären trotzdem gesperrt.
+                connection.first { it != Connection.NONE }
+                recheckTiles()
+            }
             launch { radar.map { it.arrival }.distinctUntilChanged().collectLatest(::keepTime) }
         }
     }
@@ -162,15 +180,19 @@ class MapViewModel(
         if (uiState.value.viewport is Viewport.Chosen) showViewport(Viewport.Chosen(center, zoom))
     }
 
-    fun onMapLoaded() = mutableUiState.update { it.copy(mapFailed = false) }
+    fun onTileLoaded() = mutableUiState.update { it.copy(mapFailed = false) }
 
-    fun onMapFailed() = mutableUiState.update { it.copy(mapFailed = true) }
+    /** Mit eingespieltem Paket bleibt die gröbere Karte stehen, ohne bliebe die Fläche ohne Erklärung leer. */
+    fun onTileFailed() = mutableUiState.update { it.copy(mapFailed = it.online && !mapInstalled) }
 
     private fun showViewport(viewport: Viewport) = mutableUiState.update { it.copy(viewport = viewport) }
 
     private companion object {
         const val ROTATION_GRACE_MS = 2_000L
         const val CLOCK_INTERVAL_MS = 60_000L
+
+        /** Normal ist etwa eine Sekunde. Danach kommt die Karte aus dem Netz. */
+        const val MAX_INSTALL_MS = 30_000L
 
         /** 37 Bilder in rund zehn Sekunden. */
         const val FRAME_MS = 270L
