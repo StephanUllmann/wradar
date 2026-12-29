@@ -84,6 +84,8 @@ class RadarLoaderTest {
             loadImage = ::request,
             radarCache = RadarCache(directory, bootCount, dispatcher),
             markerStore = MarkerStore(File(directory, "markers.txt"), dispatcher),
+            nearestPlace = { null },
+            loadForecast = { error("Ohne Markierung kein Wetter") },
             installMap = { true },
             recheckTiles = {},
             elapsedMillis = ::elapsedMillis,

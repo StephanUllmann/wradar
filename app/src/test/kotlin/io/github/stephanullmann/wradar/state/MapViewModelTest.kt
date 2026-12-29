@@ -1,6 +1,8 @@
 package io.github.stephanullmann.wradar.state
 
 import io.github.stephanullmann.wradar.data.Connection
+import io.github.stephanullmann.wradar.data.Forecast
+import io.github.stephanullmann.wradar.data.ForecastHour
 import io.github.stephanullmann.wradar.data.Marker
 import io.github.stephanullmann.wradar.data.MarkerStore
 import io.github.stephanullmann.wradar.data.NewestMeasurement
@@ -70,6 +72,7 @@ class MapViewModelTest {
     /** Das Einspielen der Karte läuft, bis ein Test das Ergebnis nennt. */
     private val installation = CompletableDeferred<Boolean>()
     private var rechecks = 0
+    private var forecastLoads = 0
     private val viewModel: MapViewModel =
         createViewModel(connection) {
             loads += elapsedMillis().milliseconds
@@ -96,8 +99,13 @@ class MapViewModelTest {
             assertEquals("Nur die neueste Messung", radar.position, it)
             awaitCancellation()
         },
-        radarCache = RadarCache(directory, bootCount = 1, dispatcher),
+        radarCache = RadarCache(File(directory, "radar"), bootCount = 1, dispatcher),
         markerStore,
+        nearestPlace = { "10384" },
+        loadForecast = {
+            forecastLoads++
+            Forecast(Instant.EPOCH, listOf(ForecastHour(Instant.EPOCH, celsius = 5, code = 61, cloudCover = 100.0)))
+        },
         installMap = { installation.await() },
         recheckTiles = { rechecks++ },
         elapsedMillis,
@@ -532,6 +540,24 @@ class MapViewModelTest {
         viewModel.onMapTapped(null)
         assertNull(markers.selected)
     }
+
+    @Test
+    fun `the selected marker gets its weather and rotating or renaming does not load it again`() =
+        runTest(dispatcher) {
+            addMarker("Gärtnerei")
+            val beforeRotation = launch { viewModel.observeDevice() }
+            assertEquals(0, forecastLoads)
+            val marker = markers.markers.single()
+            viewModel.onMapTapped(marker.id)
+            val weather = viewModel.weather.value.shownFor(marker, radar)
+            assertEquals(5, (weather as MarkerWeather.Values).celsius)
+            beforeRotation.cancel()
+            backgroundScope.launch { viewModel.observeDevice() }
+            viewModel.onRename(marker)
+            viewModel.onNameConfirmed("Garten")
+            assertEquals(weather, viewModel.weather.value.shownFor(marker, radar))
+            assertEquals(1, forecastLoads)
+        }
 
     @Test
     fun `renames only the chosen marker and keeps it selected`() {

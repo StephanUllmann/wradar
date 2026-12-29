@@ -4,6 +4,7 @@ import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.stephanullmann.wradar.data.Connection
+import io.github.stephanullmann.wradar.data.Forecast
 import io.github.stephanullmann.wradar.data.Marker
 import io.github.stephanullmann.wradar.data.MarkerStore
 import io.github.stephanullmann.wradar.data.NewestMeasurement
@@ -68,6 +69,8 @@ class MapViewModel(
     loadImage: suspend (RadarFrame) -> ByteArray,
     radarCache: RadarCache,
     private val markerStore: MarkerStore,
+    nearestPlace: suspend (Position) -> String?,
+    loadForecast: suspend (placeId: String) -> Forecast,
     private val installMap: suspend () -> Boolean,
     private val recheckTiles: suspend () -> Unit,
     /** Zeit seit dem Start des Geräts. Anders als die Uhrzeit lässt sie sich nicht verstellen. */
@@ -82,6 +85,10 @@ class MapViewModel(
     private val mutableMarkers = MutableStateFlow(MarkerState())
     val markers: StateFlow<MarkerState> = mutableMarkers.asStateFlow()
 
+    private val mutableWeather = MutableStateFlow(WeatherState())
+    val weather: StateFlow<WeatherState> = mutableWeather.asStateFlow()
+
+    private val weatherLoader = WeatherLoader(mutableWeather, nearestPlace, loadForecast, elapsedMillis)
     private val loader = RadarLoader(mutableRadar, loadNewest, loadImage, radarCache, elapsedMillis)
     private var lastPosition: Position? = null
     private var mapInstalled = false
@@ -103,12 +110,13 @@ class MapViewModel(
     }
 
     /**
-     * Lädt Radarbilder und spielt sie ab, solange jemand zuhört. Die kurze Nachfrist überbrückt das Drehen des Geräts,
-     * damit ein laufender Download dabei nicht abbricht und die Animation nicht stockt.
+     * Lädt Radarbilder und Wetter und spielt die Bilder ab, solange jemand zuhört. Die kurze Nachfrist überbrückt das
+     * Drehen des Geräts, damit ein laufender Download dabei nicht abbricht und die Animation nicht stockt.
      */
-    private val radarUpdates =
+    private val updates =
         channelFlow<Unit> {
             launch { loader.keepLoaded(connection) }
+            launch { weatherLoader.keepLoaded(markers.map { it.selected }, connection) }
             launch { radar.map { it.playing }.distinctUntilChanged().collectLatest { playing -> if (playing) play() } }
         }.shareIn(viewModelScope, SharingStarted.WhileSubscribed(ROTATION_GRACE_MS))
 
@@ -117,13 +125,19 @@ class MapViewModel(
         coroutineScope {
             launch { positions.collect(::onPosition) }
             launch { connection.collect { value -> mutableUiState.update { it.copy(online = value != Connection.NONE) } } }
-            launch { radarUpdates.collect {} }
+            launch { updates.collect {} }
             launch {
                 // Ohne Internet ließe sich nichts prüfen, und die gespeicherten Kacheln wären trotzdem gesperrt.
                 internetValidated.first { it }
                 recheckTiles()
             }
             launch { radar.map { it.arrival }.distinctUntilChanged().collectLatest(::keepTime) }
+            launch {
+                while (true) {
+                    mutableWeather.update { it.copy(deviceTime = Instant.now()) }
+                    delay(CLOCK_INTERVAL_MS)
+                }
+            }
         }
     }
 

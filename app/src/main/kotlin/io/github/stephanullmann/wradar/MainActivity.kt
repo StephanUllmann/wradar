@@ -17,6 +17,8 @@ import io.github.stephanullmann.wradar.data.MarkerStore
 import io.github.stephanullmann.wradar.data.NetworkRepository
 import io.github.stephanullmann.wradar.data.RadarCache
 import io.github.stephanullmann.wradar.data.RadarRepository
+import io.github.stephanullmann.wradar.data.WeatherPlaces
+import io.github.stephanullmann.wradar.data.WeatherRepository
 import io.github.stephanullmann.wradar.state.MapViewModel
 import io.github.stephanullmann.wradar.ui.MapScreen
 import io.github.stephanullmann.wradar.ui.WradarTheme
@@ -30,7 +32,7 @@ class MainActivity : ComponentActivity() {
                 // Das ViewModel überlebt die Activity, darf sie also nicht festhalten.
                 val radarRepository = RadarRepository()
                 val network = NetworkRepository(applicationContext)
-                // Vorab gelesen: Im Lambda unten hielte applicationContext die Activity fest.
+                // Vorab gelesen: In den Lambdas unten hielte applicationContext die Activity fest.
                 val assets = applicationContext.assets
                 val mapPackage =
                     MapPackage(
@@ -53,6 +55,8 @@ class MainActivity : ComponentActivity() {
                             bootCount = Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT),
                         ),
                     markerStore = MarkerStore(File(filesDir, "markers.txt")),
+                    nearestPlace = WeatherPlaces({ assets.open("weather/places.txt") })::nearest,
+                    loadForecast = WeatherRepository()::forecast,
                     installMap = mapPackage::install,
                     recheckTiles = mapPackage::recheckTilesIfDue,
                 )
