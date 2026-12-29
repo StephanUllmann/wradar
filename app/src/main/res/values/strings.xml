@@ -4,8 +4,12 @@
     <string name="locate">Zum eigenen Standort</string>
     <string name="location_denied">Standort nicht freigegeben. Du kannst das in den App-Einstellungen ändern.</string>
     <string name="location_unknown">Noch kein Standort bekannt. Ist der Standort auf dem Gerät eingeschaltet?</string>
-    <string name="offline">Keine Internetverbindung. Die Karte ist möglicherweise unvollständig.</string>
+    <string name="offline">Keine Internetverbindung. Die Karte ist möglicherweise unvollständig, und es gibt kein neues Radarbild.</string>
     <string name="map_failed">Die Karte lässt sich gerade nicht laden.</string>
+    <string name="radar_failed">Vom Deutschen Wetterdienst kommt gerade kein neues Radarbild.</string>
+    <string name="radar_loading">Regenradar wird geladen …</string>
+    <string name="radar_time">Regenradar von %1$s Uhr</string>
+    <string name="radar_outdated">Veraltetes Regenradar vom %1$s Uhr</string>
     <string name="map_description">Karte. Mit zwei Fingern verschieben oder zoomen.</string>
-    <string name="map_attribution"><![CDATA[<a href="https://openfreemap.org">OpenFreeMap</a> <a href="https://www.openmaptiles.org/">© OpenMapTiles</a> Daten von <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>]]></string>
+    <string name="map_attribution"><![CDATA[<a href="https://openfreemap.org">OpenFreeMap</a> <a href="https://www.openmaptiles.org/">© OpenMapTiles</a> Daten von <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a><br>Radar: <a href="https://www.dwd.de">Deutscher Wetterdienst</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.de">CC BY 4.0</a>)]]></string>
 </resources>

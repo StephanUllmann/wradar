@@ -2,7 +2,12 @@
 
 Regenradar für Android: Radarbilder des Deutschen Wetterdienstes auf einer freien Karte.
 
-wradar entsteht in drei Schritten. Bisher gibt es Schritt 1: eine Karte rund um den eigenen Standort, 100 km breit. Radarbild und Zeitregler folgen.
+wradar entsteht in vier Schritten:
+
+1. Karte rund um den eigenen Standort, 100 km breit (fertig)
+2. Aktuelles Regenradar über der Karte (fertig)
+3. Zeitregler mit Vorhersage, Animation und Radar-Cache
+4. Mitgelieferte Karte
 
 ## Voraussetzungen
 

@@ -5,6 +5,7 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -44,6 +45,8 @@ import io.github.stephanullmann.wradar.R
 import io.github.stephanullmann.wradar.data.hasLocationPermission
 import io.github.stephanullmann.wradar.state.MapViewModel
 import kotlinx.coroutines.launch
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 @Composable
 fun MapScreen(viewModel: MapViewModel) {
@@ -100,27 +103,43 @@ fun MapScreen(viewModel: MapViewModel) {
             }
         },
     ) { innerPadding ->
-        EmbeddedMap(uiState.viewport, viewModel, Modifier.fillMaxSize())
+        EmbeddedMap(uiState.viewport, uiState.radar, viewModel, Modifier.fillMaxSize())
         Box(Modifier.fillMaxSize().padding(innerPadding)) {
-            val problem =
-                when {
-                    !uiState.online -> R.string.offline
-                    uiState.mapFailed -> R.string.map_failed
-                    else -> null
+            Column(Modifier.align(Alignment.TopCenter)) {
+                if (!uiState.online) {
+                    ProblemBanner(stringResource(R.string.offline))
+                } else {
+                    if (uiState.mapFailed) ProblemBanner(stringResource(R.string.map_failed))
+                    if (uiState.radarFailed) ProblemBanner(stringResource(R.string.radar_failed))
                 }
-            if (problem != null) ProblemBanner(stringResource(problem), Modifier.align(Alignment.TopCenter))
-            MapAttribution(Modifier.align(Alignment.BottomStart))
+            }
+            // Rechts bleibt Platz für den Standort-Knopf.
+            Column(Modifier.align(Alignment.BottomStart).padding(start = 8.dp, end = 88.dp, bottom = 8.dp)) {
+                val radar = uiState.radar
+                if (radar != null) {
+                    // Ein veraltetes Bild kann von gestern sein, deshalb steht dann das Datum dabei.
+                    val (text, pattern) =
+                        if (uiState.radarOutdated) {
+                            R.string.radar_outdated to "dd.MM., HH:mm"
+                        } else {
+                            R.string.radar_time to "HH:mm"
+                        }
+                    val time = DateTimeFormatter.ofPattern(pattern).withZone(ZoneId.systemDefault()).format(radar.time)
+                    RadarStatus(stringResource(text, time), uiState.radarOutdated)
+                } else if (uiState.online && !uiState.radarFailed) {
+                    // Eine Karte ohne Radar sähe sonst nach „kein Regen“ aus.
+                    RadarStatus(stringResource(R.string.radar_loading))
+                }
+                MapAttribution()
+            }
         }
     }
 }
 
 @Composable
-private fun ProblemBanner(
-    text: String,
-    modifier: Modifier = Modifier,
-) {
+private fun ProblemBanner(text: String) {
     Surface(
-        modifier = modifier.padding(16.dp).semantics { liveRegion = LiveRegionMode.Polite },
+        modifier = Modifier.padding(16.dp).semantics { liveRegion = LiveRegionMode.Polite },
         color = MaterialTheme.colorScheme.errorContainer,
         shape = MaterialTheme.shapes.medium,
     ) {
@@ -129,10 +148,27 @@ private fun ProblemBanner(
 }
 
 @Composable
-private fun MapAttribution(modifier: Modifier = Modifier) {
+private fun RadarStatus(
+    text: String,
+    warning: Boolean = false,
+) {
+    val colors = MaterialTheme.colorScheme
     Surface(
-        // Rechts bleibt Platz für den Standort-Knopf.
-        modifier = modifier.padding(start = 8.dp, end = 88.dp, bottom = 8.dp),
+        modifier = Modifier.padding(bottom = 8.dp),
+        color = if (warning) colors.errorContainer else colors.surface,
+        shape = MaterialTheme.shapes.small,
+    ) {
+        Text(
+            text,
+            Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            style = MaterialTheme.typography.titleMedium,
+        )
+    }
+}
+
+@Composable
+private fun MapAttribution() {
+    Surface(
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
         shape = MaterialTheme.shapes.extraSmall,
     ) {
