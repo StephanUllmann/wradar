@@ -56,7 +56,6 @@ private const val PIN_HEIGHT_DP = 32f
 
 /** So weit neben Symbol und Name zählt ein Tipp noch. Mit dem Symbol sind das rund 48 dp. */
 private const val TAP_MARGIN_DP = 11f
-const val MARKER_FONT = "Noto Sans Bold"
 
 /** Legt das Radarbild unter die Beschriftung der Karte. Ohne Bild verschwindet es. */
 fun Style.showRadar(image: Bitmap?) {
@@ -112,8 +111,9 @@ fun Style.addMarkerLayer(
             // Wird es eng, fällt der Name weg, nie das Symbol.
             iconAllowOverlap(true),
             textOptional(true),
+            // Zeichen ohne Schriftdatei in der App, etwa Emojis, lässt MapLibre einfach weg.
             textField(get("name")),
-            textFont(arrayOf(MARKER_FONT)),
+            textFont(arrayOf("Noto Sans Bold")),
             textSize(14f),
             textAnchor(Property.TEXT_ANCHOR_TOP),
             textOffset(arrayOf(0f, 0.1f)),
@@ -127,28 +127,17 @@ fun Style.addMarkerLayer(
 fun Style.showMarkers(
     markers: List<Marker>,
     selectedId: String?,
-    glyphRanges: Set<Int>,
 ) {
     val features =
         markers.map {
             Feature.fromGeometry(Point.fromLngLat(it.position.longitude, it.position.latitude)).apply {
                 addStringProperty("id", it.id)
-                addStringProperty("name", labelOf(it.name, glyphRanges))
+                addStringProperty("name", it.name)
                 addStringProperty("pin", if (it.id == selectedId) SELECTED_PIN else PIN)
             }
         }
     getSourceAs<GeoJsonSource>(MARKERS_ID)?.setGeoJson(FeatureCollection.fromFeatures(features))
 }
-
-/**
- * Lässt Zeichen weg, für die keine Schriftdatei in der App liegt, etwa Emojis. MapLibre wartet sonst vergeblich auf die
- * Datei und zeigt so lange auch alle anderen Markierungen in der Nähe nicht. [glyphRanges] sind die Anfänge der
- * vorhandenen Bereiche zu je 256 Zeichen.
- */
-fun labelOf(
-    name: String,
-    glyphRanges: Set<Int>,
-) = name.filter { it.code / 256 * 256 in glyphRanges }.trim()
 
 /** Die Kennung der Markierung, die dem Tipp am nächsten liegt, oder null. */
 fun MapLibreMap.markerAt(

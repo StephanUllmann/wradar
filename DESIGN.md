@@ -49,7 +49,7 @@ Beide Stile entstehen aus demselben Original mit den Farbtabellen `LIGHT` und `D
 
 ## Formen
 
-Alles ist eckig, ohne Rundungen. Einen Schatten hat nur der Standort-Knopf. Flächen, die auf der Karte sonst untergingen, bekommen eine dünne Linie. Das Feld der ausgewählten Markierung hat oben rechts einen eigenen Platz: Meldungen und Legende weichen ihm aus, im Hochformat nach unten, im Querformat nach links.
+Alles ist eckig, ohne Rundungen. Einen Schatten hat nur der Standort-Knopf. Flächen, die auf der Karte sonst untergingen, bekommen eine dünne Linie. Das Feld der ausgewählten Markierung hat oben rechts einen eigenen Platz: Meldungen und Legende weichen ihm aus, im Hochformat nach unten, im Querformat nach links. Dort hat der Name nur eine Zeile, damit bei großer Schrift nichts unter den Standort-Knopf gerät.
 
 ## Icon
 

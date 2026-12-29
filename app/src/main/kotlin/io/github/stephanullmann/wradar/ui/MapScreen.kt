@@ -146,6 +146,9 @@ fun MapScreen(viewModel: MapViewModel) {
             onRadarShown = { shownRadar = it },
             Modifier.fillMaxSize(),
         )
+        val landscape = LocalConfiguration.current.orientation == ORIENTATION_LANDSCAPE
+        // Rechts bleibt Platz für den Standort-Knopf. Im Querformat hält ihn schon das Feld der Markierung frei.
+        val endSpace = if (landscape && markers.selected != null) 8.dp else 88.dp
         val notices: @Composable (Modifier) -> Unit = { modifier ->
             Box(modifier) {
                 Column(Modifier.align(Alignment.TopCenter)) {
@@ -157,20 +160,23 @@ fun MapScreen(viewModel: MapViewModel) {
                     }
                     if (markers.unreadable) ProblemBanner(stringResource(R.string.markers_unreadable))
                 }
-                // Rechts bleibt Platz für den Standort-Knopf. Die Legende liegt über den Meldungen, sonst wären bei großer
-                // Schrift ihre ersten Zeilen verdeckt.
-                Column(Modifier.align(Alignment.BottomStart).padding(start = 8.dp, end = 88.dp, top = 8.dp, bottom = 8.dp)) {
+                // Die Legende liegt über den Meldungen, sonst wären bei großer Schrift ihre ersten Zeilen verdeckt.
+                Column(Modifier.align(Alignment.BottomStart).padding(start = 8.dp, end = endSpace, top = 8.dp, bottom = 8.dp)) {
                     if (legendShown) RadarLegend(Modifier.weight(1f, fill = false).padding(bottom = 8.dp))
                     MapAttribution()
                 }
             }
         }
         val panel: @Composable (Modifier) -> Unit = { modifier ->
-            markers.selected?.let { MarkerPanel(it, viewModel::onRename, viewModel::onDelete, modifier.padding(8.dp)) }
+            markers.selected?.let {
+                // Im Querformat läge „Löschen“ bei großer Schrift und zwei Zeilen unter dem Standort-Knopf.
+                val nameLines = if (landscape) 1 else 2
+                MarkerPanel(it, nameLines, viewModel::onRename, viewModel::onDelete, modifier.padding(8.dp))
+            }
         }
         // Das Feld bekommt einen eigenen Platz, damit weder Meldungen noch Legende seine Knöpfe verdecken.
         val area = Modifier.fillMaxSize().padding(innerPadding)
-        if (LocalConfiguration.current.orientation == ORIENTATION_LANDSCAPE) {
+        if (landscape) {
             Row(area) {
                 notices(Modifier.weight(1f).fillMaxHeight())
                 panel(Modifier)

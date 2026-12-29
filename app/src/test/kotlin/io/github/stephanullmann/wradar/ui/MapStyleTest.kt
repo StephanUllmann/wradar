@@ -73,17 +73,4 @@ class MapStyleTest {
         assertEquals(45.684606, southEast.latitude, 1e-6)
         assertEquals(18.731616, southEast.longitude, 1e-6)
     }
-
-    @Test
-    fun `a marker label keeps what the font in the app can draw`() {
-        val glyphRanges =
-            File("src/main/assets/map/glyphs/$MARKER_FONT")
-                .list()
-                .orEmpty()
-                .map { it.substringBefore("-").toInt() }
-                .toSet()
-        assertEquals("Gärtnerei Groß ÄÖÜ é ł", labelOf("Gärtnerei Groß ÄÖÜ é ł", glyphRanges))
-        assertEquals("Garten", labelOf("🌻 Garten ❤️", glyphRanges))
-        assertEquals("", labelOf("花園", glyphRanges))
-    }
 }

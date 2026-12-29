@@ -99,30 +99,21 @@ fun EmbeddedMap(
     val styleUrl = if (isSystemInDarkTheme()) DARK_STYLE_URL else LIGHT_STYLE_URL
 
     val colors = MaterialTheme.colorScheme
-    val resources = LocalResources.current
+    val metrics = LocalResources.current.displayMetrics
 
     // Erst mit dem richtigen Ausschnitt, sonst fragt MapLibre zuerst Kacheln für den Golf von Guinea an.
     val hasViewport = shownViewport != null
     LaunchedEffect(map, mapReady, hasViewport) {
         if (mapReady && hasViewport) {
             map?.setStyle(styleUrl) {
-                it.addMarkerLayer(colors, resources.displayMetrics)
+                it.addMarkerLayer(colors, metrics)
                 style = it
             }
         }
     }
 
-    // Die Dateien heißen wie ihr Bereich, zum Beispiel 256-511.pbf.
-    val glyphRanges =
-        remember {
-            resources.assets
-                .list("map/glyphs/$MARKER_FONT")
-                .orEmpty()
-                .map { it.substringBefore("-").toInt() }
-                .toSet()
-        }
     LaunchedEffect(style, markers.markers, markers.selectedId) {
-        style?.showMarkers(markers.markers, markers.selectedId, glyphRanges)
+        style?.showMarkers(markers.markers, markers.selectedId)
     }
 
     LaunchedEffect(style) {
