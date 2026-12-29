@@ -1,6 +1,7 @@
 package io.github.stephanullmann.wradar.state
 
 import io.github.stephanullmann.wradar.data.Connection
+import io.github.stephanullmann.wradar.data.MarkerStore
 import io.github.stephanullmann.wradar.data.NewestMeasurement
 import io.github.stephanullmann.wradar.data.RADAR_STEP
 import io.github.stephanullmann.wradar.data.RadarCache
@@ -27,6 +28,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.nio.file.Files
@@ -81,6 +83,7 @@ class RadarLoaderTest {
             },
             loadImage = ::request,
             radarCache = RadarCache(directory, bootCount, dispatcher),
+            markerStore = MarkerStore(File(directory, "markers.txt"), dispatcher),
             installMap = { true },
             recheckTiles = {},
             elapsedMillis = ::elapsedMillis,

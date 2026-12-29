@@ -13,6 +13,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.stephanullmann.wradar.data.LocationRepository
 import io.github.stephanullmann.wradar.data.MapLibreStorage
 import io.github.stephanullmann.wradar.data.MapPackage
+import io.github.stephanullmann.wradar.data.MarkerStore
 import io.github.stephanullmann.wradar.data.NetworkRepository
 import io.github.stephanullmann.wradar.data.RadarCache
 import io.github.stephanullmann.wradar.data.RadarRepository
@@ -51,6 +52,7 @@ class MainActivity : ComponentActivity() {
                             directory = File(cacheDir, "radar"),
                             bootCount = Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT),
                         ),
+                    markerStore = MarkerStore(File(filesDir, "markers.txt")),
                     installMap = mapPackage::install,
                     recheckTiles = mapPackage::recheckTilesIfDue,
                 )

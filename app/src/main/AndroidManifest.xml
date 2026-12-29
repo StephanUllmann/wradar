@@ -11,7 +11,7 @@
         android:name="android.permission.ACCESS_FINE_LOCATION"
         tools:node="remove" />
 
-    <!-- Kein Backup in der Cloud: Der Kartencache verrät, wo man war. Beim Umzug auf ein neues Gerät kann Android ihn mitnehmen. -->
+    <!-- Kein Backup in der Cloud: Kartencache und Markierungen verraten, wo man war. Beim Umzug auf ein neues Gerät kann Android sie mitnehmen. -->
     <application
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"

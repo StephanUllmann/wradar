@@ -178,6 +178,7 @@ tasks.withType<Test>().configureEach {
             "src/main/assets/map/style.json",
             "src/main/assets/map/style-dark.json",
             "src/main/assets/map/sprites/ofm.json",
+            "src/main/assets/map/glyphs/Noto Sans Bold",
             "src/main/res/values/colors.xml",
             "src/main/res/values-night/colors.xml",
         ),

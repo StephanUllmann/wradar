@@ -1,6 +1,7 @@
 package io.github.stephanullmann.wradar.ui
 
 import android.Manifest.permission.ACCESS_COARSE_LOCATION
+import android.content.res.Configuration.ORIENTATION_LANDSCAPE
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -32,6 +34,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -59,6 +62,7 @@ const val ATTRIBUTION_OPACITY = 0.82f
 fun MapScreen(viewModel: MapViewModel) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val radar by viewModel.radar.collectAsStateWithLifecycle()
+    val markers by viewModel.markers.collectAsStateWithLifecycle()
     // Nach dem Drehen ist die neue Karte erst einmal leer, deshalb überlebt dieser Zustand nicht.
     var shownRadar by remember { mutableStateOf<ShownRadar?>(null) }
     var legendShown by rememberSaveable { mutableStateOf(false) }
@@ -67,6 +71,7 @@ fun MapScreen(viewModel: MapViewModel) {
     val snackbarHostState = remember { SnackbarHostState() }
     val locationDenied = stringResource(R.string.location_denied)
     val locationUnknown = stringResource(R.string.location_unknown)
+    val saveFailed = stringResource(R.string.marker_save_failed)
 
     var permissionGranted by remember { mutableStateOf(context.hasLocationPermission()) }
     val askOnFirstStart = rememberLauncherForActivityResult(RequestPermission()) { permissionGranted = it }
@@ -88,6 +93,13 @@ fun MapScreen(viewModel: MapViewModel) {
         if (!permissionGranted && !asked && !deniedBefore) {
             asked = true
             askOnFirstStart.launch(ACCESS_COARSE_LOCATION)
+        }
+    }
+
+    LaunchedEffect(markers.saveFailed) {
+        if (markers.saveFailed) {
+            snackbarHostState.showSnackbar(saveFailed)
+            viewModel.onSaveFailureShown()
         }
     }
 
@@ -129,26 +141,50 @@ fun MapScreen(viewModel: MapViewModel) {
         EmbeddedMap(
             uiState.viewport,
             uiState.mapReady,
+            markers,
             viewModel,
             onRadarShown = { shownRadar = it },
             Modifier.fillMaxSize(),
         )
-        Box(Modifier.fillMaxSize().padding(innerPadding)) {
-            Column(Modifier.align(Alignment.TopCenter)) {
-                if (!uiState.online) {
-                    ProblemBanner(stringResource(R.string.offline))
-                } else {
-                    if (uiState.mapFailed) ProblemBanner(stringResource(R.string.map_failed))
-                    if (radar.refreshFailed) ProblemBanner(stringResource(R.string.radar_failed))
+        val notices: @Composable (Modifier) -> Unit = { modifier ->
+            Box(modifier) {
+                Column(Modifier.align(Alignment.TopCenter)) {
+                    if (!uiState.online) {
+                        ProblemBanner(stringResource(R.string.offline))
+                    } else {
+                        if (uiState.mapFailed) ProblemBanner(stringResource(R.string.map_failed))
+                        if (radar.refreshFailed) ProblemBanner(stringResource(R.string.radar_failed))
+                    }
+                    if (markers.unreadable) ProblemBanner(stringResource(R.string.markers_unreadable))
+                }
+                // Rechts bleibt Platz für den Standort-Knopf. Die Legende liegt über den Meldungen, sonst wären bei großer
+                // Schrift ihre ersten Zeilen verdeckt.
+                Column(Modifier.align(Alignment.BottomStart).padding(start = 8.dp, end = 88.dp, top = 8.dp, bottom = 8.dp)) {
+                    if (legendShown) RadarLegend(Modifier.weight(1f, fill = false).padding(bottom = 8.dp))
+                    MapAttribution()
                 }
             }
-            // Rechts bleibt Platz für den Standort-Knopf. Die Legende liegt über den Meldungen, sonst wären bei großer
-            // Schrift ihre ersten Zeilen verdeckt.
-            Column(Modifier.align(Alignment.BottomStart).padding(start = 8.dp, end = 88.dp, top = 8.dp, bottom = 8.dp)) {
-                if (legendShown) RadarLegend(Modifier.weight(1f, fill = false).padding(bottom = 8.dp))
-                MapAttribution()
+        }
+        val panel: @Composable (Modifier) -> Unit = { modifier ->
+            markers.selected?.let { MarkerPanel(it, viewModel::onRename, viewModel::onDelete, modifier.padding(8.dp)) }
+        }
+        // Das Feld bekommt einen eigenen Platz, damit weder Meldungen noch Legende seine Knöpfe verdecken.
+        val area = Modifier.fillMaxSize().padding(innerPadding)
+        if (LocalConfiguration.current.orientation == ORIENTATION_LANDSCAPE) {
+            Row(area) {
+                notices(Modifier.weight(1f).fillMaxHeight())
+                panel(Modifier)
+            }
+        } else {
+            Column(area) {
+                panel(Modifier.align(Alignment.End))
+                notices(Modifier.weight(1f).fillMaxWidth())
             }
         }
+    }
+
+    markers.dialog?.let {
+        MarkerDialogs(it, viewModel::onNameConfirmed, viewModel::onDeleteConfirmed, viewModel::onDialogDismissed)
     }
 }
 

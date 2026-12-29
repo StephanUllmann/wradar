@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.viewinterop.AndroidView
@@ -23,6 +24,7 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import io.github.stephanullmann.wradar.R
 import io.github.stephanullmann.wradar.data.Position
 import io.github.stephanullmann.wradar.state.MapViewModel
+import io.github.stephanullmann.wradar.state.MarkerState
 import io.github.stephanullmann.wradar.state.Viewport
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -51,6 +53,7 @@ private val GERMANY = LatLngBounds.from(latNorth = 55.1, lonEast = 15.1, latSout
 fun EmbeddedMap(
     viewport: Viewport,
     mapReady: Boolean,
+    markers: MarkerState,
     viewModel: MapViewModel,
     onRadarShown: (ShownRadar?) -> Unit,
     modifier: Modifier = Modifier,
@@ -80,6 +83,14 @@ fun EmbeddedMap(
             loadedMap.addOnCameraIdleListener {
                 loadedMap.cameraPosition.let { viewModel.onCameraIdle(it.center(), it.zoom) }
             }
+            loadedMap.addOnMapLongClickListener { point ->
+                viewModel.onMapLongPressed(point.wrap().let { Position(it.latitude, it.longitude) })
+                true
+            }
+            loadedMap.addOnMapClickListener { point ->
+                viewModel.onMapTapped(loadedMap.markerAt(point, mapView.pixelRatio))
+                true
+            }
             map = loadedMap
         }
     }
@@ -87,10 +98,31 @@ fun EmbeddedMap(
     // Wechselt das System zwischen hell und dunkel, entsteht die Karte neu, wie beim Drehen.
     val styleUrl = if (isSystemInDarkTheme()) DARK_STYLE_URL else LIGHT_STYLE_URL
 
+    val colors = MaterialTheme.colorScheme
+    val resources = LocalResources.current
+
     // Erst mit dem richtigen Ausschnitt, sonst fragt MapLibre zuerst Kacheln für den Golf von Guinea an.
     val hasViewport = shownViewport != null
     LaunchedEffect(map, mapReady, hasViewport) {
-        if (mapReady && hasViewport) map?.setStyle(styleUrl) { style = it }
+        if (mapReady && hasViewport) {
+            map?.setStyle(styleUrl) {
+                it.addMarkerLayer(colors, resources.displayMetrics)
+                style = it
+            }
+        }
+    }
+
+    // Die Dateien heißen wie ihr Bereich, zum Beispiel 256-511.pbf.
+    val glyphRanges =
+        remember {
+            resources.assets
+                .list("map/glyphs/$MARKER_FONT")
+                .orEmpty()
+                .map { it.substringBefore("-").toInt() }
+                .toSet()
+        }
+    LaunchedEffect(style, markers.markers, markers.selectedId) {
+        style?.showMarkers(markers.markers, markers.selectedId, glyphRanges)
     }
 
     LaunchedEffect(style) {

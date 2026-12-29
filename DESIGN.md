@@ -15,6 +15,7 @@ Flächen, Schrift und Karte kommen aus [Catppuccin](https://catppuccin.com/palet
 | Leisere Schrift | `#5c5f77` | `#a6adc8` | `onSurfaceVariant` |
 | Standort-Knopf | `#4a3a7c` | `#cba6f7` | `primaryContainer` |
 | Symbol darauf | `#ffffff` | `#1c1733` | `onPrimaryContainer` |
+| Ausgewählte Markierung, Schrift der Knöpfe in Feldern und Dialogen | `#4a3a7c` | `#cba6f7` | `primary` |
 | Balken einer Messung | `#6c6f85` | `#a6adc8` | `outline` |
 | Balken einer Vorhersage | `#6a55a6` | `#cba6f7` | `secondary` |
 | Zeitfeld bei einer Vorhersage | `#e4def3` | `#45475a` | `secondaryContainer` |
@@ -40,6 +41,7 @@ Beide Stile entstehen aus demselben Original mit den Farbtabellen `LIGHT` und `D
 - Keine Linie ist gelb, orange oder rot, denn das sähe aus wie starker Regen. Autobahnen sind grau, übrige Straßen im hellen Stil weiß, im dunklen dunkelgrau.
 - Orte, Straßennummern und Sehenswürdigkeiten haben fertige Symbole auf weißem Grund. Im dunklen Stil sind sie halb durchsichtig, damit sie nicht blenden.
 - Die Beschriftung ist Noto Sans.
+- Eigene Markierungen sind eckige Schilder in den Farben von Fläche und Schrift, mit halbfettem Namen darunter. So sieht keine wie ein Messwert aus. Die ausgewählte ist größer und voll violett, man erkennt sie also nicht nur an der Farbe. Sie liegen über Radarbild und Beschriftung. Wird es eng, fällt der Name weg, nie das Schild.
 
 ## Schrift
 
@@ -47,7 +49,7 @@ Beide Stile entstehen aus demselben Original mit den Farbtabellen `LIGHT` und `D
 
 ## Formen
 
-Alles ist eckig, ohne Rundungen. Einen Schatten hat nur der Standort-Knopf. Flächen, die auf der Karte sonst untergingen, bekommen eine dünne Linie.
+Alles ist eckig, ohne Rundungen. Einen Schatten hat nur der Standort-Knopf. Flächen, die auf der Karte sonst untergingen, bekommen eine dünne Linie. Das Feld der ausgewählten Markierung hat oben rechts einen eigenen Platz: Meldungen und Legende weichen ihm aus, im Hochformat nach unten, im Querformat nach links.
 
 ## Icon
 
