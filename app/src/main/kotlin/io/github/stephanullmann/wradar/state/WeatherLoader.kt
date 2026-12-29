@@ -35,12 +35,12 @@ class WeatherLoader(
         val places = selected.distinctUntilChangedBy { it?.id }.map { it?.id to it?.let { nearestPlace(it.position) } }
         combine(places, connection) { (markerId, placeId), connection ->
             show(markerId, placeId)
-            placeId to connection
+            placeId to (connection != Connection.NONE)
         }
-            // Zwei Markierungen mit demselben Ort teilen sich einen laufenden Download.
+            // Zwei Markierungen mit demselben Ort teilen sich einen laufenden Download, ebenso ein Wechsel zwischen WLAN und Mobilfunk.
             .distinctUntilChanged()
-            .collectLatest { (placeId, connection) ->
-                if (placeId != null && connection != Connection.NONE) {
+            .collectLatest { (placeId, online) ->
+                if (placeId != null && online) {
                     load(placeId)
                 } else {
                     state.update { it.copy(loading = false) }
@@ -68,14 +68,14 @@ class WeatherLoader(
         var pause = (nextLoad[placeId] ?: 0) - elapsedMillis()
         while (true) {
             if (pause > 0) {
-                state.update { it.copy(loading = false) }
+                state.update { if (it.placeId == placeId) it.copy(loading = false) else it }
                 delay(pause)
             }
-            state.update { it.copy(loading = true) }
+            state.update { if (it.placeId == placeId) it.copy(loading = true) else it }
             try {
                 val forecast = loadForecast(placeId)
                 forecasts[placeId] = forecast
-                state.update { it.copy(forecast = forecast) }
+                state.update { if (it.placeId == placeId) it.copy(forecast = forecast) else it }
                 nextLoad[placeId] = elapsedMillis() + LOAD_INTERVAL_MS
                 pause = LOAD_INTERVAL_MS
                 retrySoon = true

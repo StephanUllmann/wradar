@@ -218,6 +218,26 @@ class WeatherLoaderTest {
         }
 
     @Test
+    fun `switching between wifi and mobile keeps a running request and the error interval`() =
+        runLoading {
+            connection.value = Connection.UNMETERED
+            selected.value = nursery
+            advanceTimeBy(500.milliseconds)
+            connection.value = Connection.METERED
+            advanceTimeBy(600.milliseconds)
+            assertEquals("Der laufende Download geht weiter", 1, requests.size)
+            assertEquals(values(52), shown(nursery))
+
+            failure = IOException()
+            selected.value = hut
+            advanceTimeBy(2.minutes)
+            assertEquals("Erster Versuch und ein Wiederholungsversuch", 2, requests.count { it.first == "48" })
+            connection.value = Connection.UNMETERED
+            advanceTimeBy(5.minutes)
+            assertEquals("Netzwechsel bricht die Stundenpause nicht ab", 2, requests.count { it.first == "48" })
+        }
+
+    @Test
     fun `a failed refresh keeps the forecast until 24 hours after its run`() =
         runLoading {
             selected.value = nursery
