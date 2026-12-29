@@ -148,6 +148,7 @@ private val SARABUN =
 private val SARABUN_TYPE =
     Typography().run {
         copy(
+            headlineMedium = headlineMedium.sarabun(FontWeight.SemiBold),
             headlineSmall = headlineSmall.sarabun(FontWeight.SemiBold).copy(fontSize = 20.sp),
             titleLarge = titleLarge.sarabun(FontWeight.SemiBold).copy(fontSize = 20.sp),
             titleMedium = titleMedium.sarabun(FontWeight.Normal).copy(fontSize = 17.sp),

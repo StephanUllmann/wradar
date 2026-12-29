@@ -9,7 +9,7 @@ wradar entsteht in sechs Schritten:
 3. Zeitregler mit Vorhersage, Animation und Radar-Cache (fertig)
 4. Mitgelieferte Karte von Deutschland, auch ohne Netz (fertig)
 5. Eigene Markierungen auf der Karte (fertig)
-6. Aktuelles Wetter zur ausgewählten Markierung
+6. Wetter zur ausgewählten Markierung (fertig)
 
 Farben, Schrift, Formen und Icon beschreibt [DESIGN.md](DESIGN.md).
 
@@ -29,7 +29,21 @@ export ANDROID_HOME="$HOME/Android/Sdk"
 
 Langes Drücken auf die Karte setzt eine Markierung mit Namen. Ein Tipp darauf wählt sie aus, dann lässt sie sich oben rechts umbenennen oder löschen.
 
-Die Markierungen liegen nur auf dem Gerät, in der Datei `markers.txt` im privaten Speicher der App. Sie werden nirgendwohin gesendet und stehen in keinem Protokoll. Ein Backup in der Cloud gibt es nicht: Mit der App verschwinden auch die Markierungen. Lässt sich die Datei nicht lesen, sagt die App das und benennt sie vor dem nächsten Speichern um, statt sie zu überschreiben.
+Die Markierungen liegen nur auf dem Gerät, in der Datei `markers.txt` im privaten Speicher der App. Namen und Koordinaten werden nirgendwohin gesendet und stehen in keinem Protokoll. Der Deutsche Wetterdienst erfährt aber, für welchen seiner Vorhersageorte die App das Wetter abfragt, und damit ungefähr die Gegend der ausgewählten Markierung. Ein Backup in der Cloud gibt es nicht: Mit der App verschwinden auch die Markierungen. Lässt sich die Datei nicht lesen, sagt die App das und benennt sie vor dem nächsten Speichern um, statt sie zu überschreiben.
+
+## Wetter
+
+Ist eine Markierung ausgewählt, zeigt ihr Feld Symbol, Temperatur und Wetterlage zur Uhrzeit am Regler. Die Werte sind eine Vorhersage, keine Messung. Sie stammen aus [MOSMIX](https://www.dwd.de/DE/leistungen/met_verfahren_mosmix/met_verfahren_mosmix.html), der stündlichen Punktvorhersage des Deutschen Wetterdienstes, und können dem Radar widersprechen.
+
+Den nächsten Vorhersageort sucht die App selbst aus einer mitgelieferten Liste heraus. Ist er weiter als 50 km entfernt, gibt es kein Wetter. Geladen wird beim Auswählen und danach höchstens stündlich. Nach einem Fehler folgt ein einzelner Versuch nach einer Minute. Die Vorhersage liegt nur im Arbeitsspeicher und gilt höchstens 24 Stunden nach ihrem Lauf.
+
+### Liste der Vorhersageorte erneuern
+
+Der DWD nimmt gelegentlich Orte auf oder streicht sie. Dieser Befehl schreibt `app/src/main/assets/weather/places.txt` neu, er braucht nur Python ab 3.12 und Internet:
+
+```sh
+python3 -I tools/build_weather_places.py
+```
 
 ## Mitgelieferte Karte
 
@@ -68,7 +82,7 @@ python3 -I tools/build_map_package.py --styles /tmp/wradar-karte
 | Farben | [Catppuccin](https://catppuccin.com/palette/), Latte und Mocha | [MIT](https://github.com/catppuccin/catppuccin/blob/main/LICENSE) |
 | Schrift der Karte | Noto Sans | [SIL Open Font License 1.1](app/src/main/assets/map/glyphs/LICENSE.md) |
 | Schrift der Bedienelemente | [Sarabun](https://github.com/cadsondemak/Sarabun) | [SIL Open Font License 1.1](app/src/main/assets/fonts/sarabun-LICENSE.txt) |
-| Radarbilder | [Deutscher Wetterdienst](https://www.dwd.de) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Radarbilder, Wettervorhersage und Liste der Vorhersageorte | [Deutscher Wetterdienst](https://www.dwd.de) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 
 ## Bauen und installieren
 

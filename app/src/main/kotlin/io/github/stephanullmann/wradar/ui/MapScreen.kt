@@ -64,6 +64,7 @@ const val ATTRIBUTION_OPACITY = 0.82f
 fun MapScreen(viewModel: MapViewModel) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val radar by viewModel.radar.collectAsStateWithLifecycle()
+    val weather by viewModel.weather.collectAsStateWithLifecycle()
     val markers by viewModel.markers.collectAsStateWithLifecycle()
     // Nach dem Drehen ist die neue Karte erst einmal leer, deshalb überlebt dieser Zustand nicht.
     var shownRadar by remember { mutableStateOf<ShownRadar?>(null) }
@@ -174,9 +175,9 @@ fun MapScreen(viewModel: MapViewModel) {
         }
         val panel: @Composable (Modifier) -> Unit = { modifier ->
             markers.selected?.let {
-                // Im Querformat läge „Löschen“ bei großer Schrift und zwei Zeilen unter dem Standort-Knopf.
+                // Im Querformat bliebe bei großer Schrift und zwei Zeilen vom Wetter kaum etwas zu sehen.
                 val nameLines = if (landscape) 1 else 2
-                MarkerPanel(it, nameLines, viewModel::onRename, viewModel::onDelete, modifier.padding(8.dp))
+                MarkerPanel(it, weather.shownFor(it, radar), nameLines, viewModel::onRename, viewModel::onDelete, modifier.padding(8.dp))
             }
         }
         // Das Feld bekommt einen eigenen Platz, damit weder Meldungen noch Legende seine Knöpfe verdecken.
@@ -184,7 +185,9 @@ fun MapScreen(viewModel: MapViewModel) {
         if (landscape) {
             Row(area) {
                 notices(Modifier.weight(1f).fillMaxHeight())
-                panel(Modifier)
+                // Über dem Standort-Knopf wäre das Feld zu hoch, deshalb steht es links von ihm. Er ist 56 dp breit und
+                // 16 dp vom Rand entfernt.
+                panel(Modifier.padding(end = 72.dp))
             }
         } else {
             Column(area) {

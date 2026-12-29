@@ -49,7 +49,24 @@ Beide Stile entstehen aus demselben Original mit den Farbtabellen `LIGHT` und `D
 
 ## Formen
 
-Alles ist eckig, ohne Rundungen. Einen Schatten hat nur der Standort-Knopf. Flächen, die auf der Karte sonst untergingen, bekommen eine dünne Linie. Das Feld der ausgewählten Markierung hat oben rechts einen eigenen Platz: Meldungen und Legende weichen ihm aus, im Hochformat nach unten, im Querformat nach links. Dort hat der Name nur eine Zeile, damit bei großer Schrift nichts unter den Standort-Knopf gerät.
+Alles ist eckig, ohne Rundungen. Einen Schatten hat nur der Standort-Knopf. Flächen, die auf der Karte sonst untergingen, bekommen eine dünne Linie. Das Feld der ausgewählten Markierung hat oben rechts einen eigenen Platz: Meldungen und Legende weichen ihm aus, im Hochformat nach unten, im Querformat nach links. Dort steht es links vom Standort-Knopf, denn darüber wäre es zu hoch, und der Name hat nur eine Zeile. Reicht die Höhe bei großer Schrift trotzdem nicht, rollen Name und Wetter, die Knöpfe bleiben stehen.
+
+## Wetter
+
+Unter dem Namen der Markierung stehen das Symbol (36 dp) und die Temperatur (28 sp, halbfett), darunter in leiserer Schrift die Wetterlage als Wort (15 sp). Die Symbole sind Striche in der Schriftfarbe, 1,8 breit auf einer Fläche von 24 × 24. Eine gelbe Sonne oder blaue Tropfen sähen neben dem Radar wie ein Messwert aus.
+
+| Symbol | Wetterlage |
+| --- | --- |
+| `ic_weather_clear_day`, `ic_weather_clear_night` | Klar |
+| `ic_weather_cloudy_day`, `ic_weather_cloudy_night` | Heiter, bewölkt |
+| `ic_weather_overcast` | Bedeckt |
+| `ic_weather_fog` | Nebel |
+| `ic_weather_rain` | Regen, Schauer, Sprühregen |
+| `ic_weather_sleet` | Schneeregen, gefrierender Regen |
+| `ic_weather_snow` | Schnee |
+| `ic_weather_thunderstorm` | Gewitter |
+
+Welcher Code des DWD zu welchem Wort und Symbol gehört, steht in `ui/WeatherInfo.kt`. TalkBack liest nur Temperatur und Wort vor, denn das Symbol sagt dasselbe.
 
 ## Icon
 

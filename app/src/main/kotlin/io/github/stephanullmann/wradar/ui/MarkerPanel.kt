@@ -8,8 +8,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -41,11 +43,13 @@ import io.github.stephanullmann.wradar.R
 import io.github.stephanullmann.wradar.data.Marker
 import io.github.stephanullmann.wradar.data.normalizeMarkerName
 import io.github.stephanullmann.wradar.state.MarkerDialog
+import io.github.stephanullmann.wradar.state.MarkerWeather
 
 /** Das Feld zur ausgewählten Markierung. Es ist so breit wie seine Knöpfe, darüber hat der Name [nameLines] Zeilen. */
 @Composable
 fun MarkerPanel(
     marker: Marker,
+    weather: MarkerWeather,
     nameLines: Int,
     onRename: (Marker) -> Unit,
     onDelete: (Marker) -> Unit,
@@ -53,13 +57,17 @@ fun MarkerPanel(
 ) {
     Surface(modifier.widthIn(max = 360.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
         Column(Modifier.width(IntrinsicSize.Min).padding(4.dp)) {
-            Text(
-                marker.name,
-                Modifier.padding(start = 12.dp, top = 8.dp, end = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
-                maxLines = nameLines,
-                overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.titleLarge,
-            )
+            // Reicht die Höhe nicht, rollt nur dieser Teil. Die Knöpfe bleiben immer sichtbar.
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                Text(
+                    marker.name,
+                    Modifier.padding(start = 12.dp, top = 8.dp, end = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                    maxLines = nameLines,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.titleLarge,
+                )
+                WeatherInfo(weather, Modifier.padding(horizontal = 12.dp))
+            }
             Row {
                 TextButton({ onRename(marker) }) { Text(stringResource(R.string.marker_rename), maxLines = 1) }
                 TextButton({ onDelete(marker) }) { Text(stringResource(R.string.marker_delete), maxLines = 1) }

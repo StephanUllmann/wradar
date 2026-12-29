@@ -1,14 +1,6 @@
 package io.github.stephanullmann.wradar.data
 
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.IOException
-import java.net.ConnectException
 import java.net.HttpURLConnection
 import java.net.SocketTimeoutException
 import java.net.URI
@@ -109,45 +101,14 @@ class RadarRepository(
         frame: RadarFrame,
         newest: Instant?,
         deviceTime: Instant,
-    ): Answer =
-        try {
-            withContext(Dispatchers.IO) {
-                val connection = open(urlOf(frame))
-                // Lesen blockiert den Thread und bemerkt einen Abbruch nicht, erst das Trennen beendet es.
-                val disconnectAtEnd =
-                    launch(start = CoroutineStart.UNDISPATCHED) {
-                        try {
-                            awaitCancellation()
-                        } finally {
-                            connection.disconnect()
-                        }
-                    }
-                try {
-                    ensureActive()
-                    connection.readAnswer(newest, deviceTime)
-                } finally {
-                    disconnectAtEnd.cancel()
-                }
-            }
-        } catch (e: IOException) {
-            // Nach einem Abbruch ist die getrennte Verbindung kein Fehler des DWD.
-            currentCoroutineContext().ensureActive()
-            throw e
-        }
+    ): Answer = request({ open(urlOf(frame)) }) { readAnswer(newest, deviceTime) }
 
     private fun HttpURLConnection.readAnswer(
         newest: Instant?,
         deviceTime: Instant,
     ): Answer {
         val begin = nanoTime()
-        connectTimeout = CONNECT_TIMEOUT_MS
-        readTimeout = READ_TIMEOUT_MS
-        try {
-            connect()
-        } catch (e: SocketTimeoutException) {
-            // Ab hier heißt eine SocketTimeoutException nur noch: verbunden, aber der Server ist zu langsam.
-            throw ConnectException(e.message)
-        }
+        connectInTime()
         if (responseCode != HttpURLConnection.HTTP_OK) throw RadarUnavailableException("HTTP $responseCode")
         // Eine Warnung heißt: Der Server hat einen anderen Zeitpunkt genommen als den verlangten.
         getHeaderField("Warning")?.let { throw RadarUnavailableException(it) }
@@ -168,10 +129,6 @@ class RadarRepository(
 
     private companion object {
         const val MAX_REQUESTS = 6
-        const val CONNECT_TIMEOUT_MS = 15_000
-
-        /** Unter Last braucht der DWD schon einmal über 20 Sekunden für ein Bild. */
-        const val READ_TIMEOUT_MS = 45_000
         const val UNKNOWN_TIME = "InvalidDimensionValue"
 
         fun lastFullStep(time: Instant): Instant = Instant.ofEpochSecond(time.epochSecond / RADAR_STEP.seconds * RADAR_STEP.seconds)
