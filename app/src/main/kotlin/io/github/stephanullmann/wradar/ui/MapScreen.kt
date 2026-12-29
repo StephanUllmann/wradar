@@ -45,12 +45,14 @@ import io.github.stephanullmann.wradar.R
 import io.github.stephanullmann.wradar.data.hasLocationPermission
 import io.github.stephanullmann.wradar.state.MapViewModel
 import kotlinx.coroutines.launch
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 @Composable
 fun MapScreen(viewModel: MapViewModel) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val radar by viewModel.radar.collectAsStateWithLifecycle()
+    // Nach dem Drehen ist die neue Karte erst einmal leer, deshalb überlebt dieser Zustand nicht.
+    var shownRadar by remember { mutableStateOf<ShownRadar?>(null) }
+    var legendShown by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -89,6 +91,18 @@ fun MapScreen(viewModel: MapViewModel) {
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
         snackbarHost = { SnackbarHost(snackbarHostState) },
+        bottomBar = {
+            RadarControls(
+                radar = radar,
+                shown = shownRadar,
+                online = uiState.online,
+                onPlayPause = viewModel::onPlayPause,
+                onSliderGrabbed = viewModel::onSliderGrabbed,
+                onTimeChosen = viewModel::onTimeChosen,
+                legendShown = legendShown,
+                onToggleLegend = { legendShown = !legendShown },
+            )
+        },
         floatingActionButton = {
             FloatingActionButton(
                 onClick = {
@@ -103,34 +117,20 @@ fun MapScreen(viewModel: MapViewModel) {
             }
         },
     ) { innerPadding ->
-        EmbeddedMap(uiState.viewport, uiState.radar, viewModel, Modifier.fillMaxSize())
+        EmbeddedMap(uiState.viewport, viewModel, onRadarShown = { shownRadar = it }, Modifier.fillMaxSize())
         Box(Modifier.fillMaxSize().padding(innerPadding)) {
+            // Rechts bleibt Platz für den Standort-Knopf.
+            Column(Modifier.align(Alignment.BottomStart).padding(start = 8.dp, end = 88.dp, top = 8.dp, bottom = 8.dp)) {
+                if (legendShown) RadarLegend(Modifier.weight(1f, fill = false).padding(bottom = 8.dp))
+                MapAttribution()
+            }
             Column(Modifier.align(Alignment.TopCenter)) {
                 if (!uiState.online) {
                     ProblemBanner(stringResource(R.string.offline))
                 } else {
                     if (uiState.mapFailed) ProblemBanner(stringResource(R.string.map_failed))
-                    if (uiState.radarFailed) ProblemBanner(stringResource(R.string.radar_failed))
+                    if (radar.refreshFailed) ProblemBanner(stringResource(R.string.radar_failed))
                 }
-            }
-            // Rechts bleibt Platz für den Standort-Knopf.
-            Column(Modifier.align(Alignment.BottomStart).padding(start = 8.dp, end = 88.dp, bottom = 8.dp)) {
-                val radar = uiState.radar
-                if (radar != null) {
-                    // Ein veraltetes Bild kann von gestern sein, deshalb steht dann das Datum dabei.
-                    val (text, pattern) =
-                        if (uiState.radarOutdated) {
-                            R.string.radar_outdated to "dd.MM., HH:mm"
-                        } else {
-                            R.string.radar_time to "HH:mm"
-                        }
-                    val time = DateTimeFormatter.ofPattern(pattern).withZone(ZoneId.systemDefault()).format(radar.time)
-                    RadarStatus(stringResource(text, time), uiState.radarOutdated)
-                } else if (uiState.online && !uiState.radarFailed) {
-                    // Eine Karte ohne Radar sähe sonst nach „kein Regen“ aus.
-                    RadarStatus(stringResource(R.string.radar_loading))
-                }
-                MapAttribution()
             }
         }
     }
@@ -144,25 +144,6 @@ private fun ProblemBanner(text: String) {
         shape = MaterialTheme.shapes.medium,
     ) {
         Text(text, Modifier.padding(16.dp))
-    }
-}
-
-@Composable
-private fun RadarStatus(
-    text: String,
-    warning: Boolean = false,
-) {
-    val colors = MaterialTheme.colorScheme
-    Surface(
-        modifier = Modifier.padding(bottom = 8.dp),
-        color = if (warning) colors.errorContainer else colors.surface,
-        shape = MaterialTheme.shapes.small,
-    ) {
-        Text(
-            text,
-            Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-            style = MaterialTheme.typography.titleMedium,
-        )
     }
 }
 

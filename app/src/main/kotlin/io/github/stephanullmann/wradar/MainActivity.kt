@@ -2,6 +2,7 @@ package io.github.stephanullmann.wradar
 
 import android.graphics.Color
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -12,9 +13,11 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.stephanullmann.wradar.data.LocationRepository
 import io.github.stephanullmann.wradar.data.NetworkRepository
+import io.github.stephanullmann.wradar.data.RadarCache
 import io.github.stephanullmann.wradar.data.RadarRepository
 import io.github.stephanullmann.wradar.state.MapViewModel
 import io.github.stephanullmann.wradar.ui.MapScreen
+import java.io.File
 
 /** Einstiegspunkt der App. Hier werden die Schichten von Hand verbunden. */
 class MainActivity : ComponentActivity() {
@@ -22,10 +25,17 @@ class MainActivity : ComponentActivity() {
         viewModelFactory {
             initializer {
                 // Das ViewModel überlebt die Activity, darf sie also nicht festhalten.
+                val radarRepository = RadarRepository()
                 MapViewModel(
                     positions = LocationRepository(applicationContext).positions(),
-                    online = NetworkRepository(applicationContext).online,
-                    loadRadar = RadarRepository()::newestMeasurement,
+                    connection = NetworkRepository(applicationContext).connection,
+                    loadNewest = radarRepository::newestMeasurement,
+                    loadImage = radarRepository::image,
+                    radarCache =
+                        RadarCache(
+                            directory = File(cacheDir, "radar"),
+                            bootCount = Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT),
+                        ),
                 )
             }
         }

@@ -3,9 +3,12 @@ package io.github.stephanullmann.wradar.state
 import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.stephanullmann.wradar.data.Connection
+import io.github.stephanullmann.wradar.data.NewestMeasurement
 import io.github.stephanullmann.wradar.data.Position
-import io.github.stephanullmann.wradar.data.RadarImage
-import io.github.stephanullmann.wradar.data.RadarUnavailableException
+import io.github.stephanullmann.wradar.data.RadarArrival
+import io.github.stephanullmann.wradar.data.RadarCache
+import io.github.stephanullmann.wradar.data.RadarFrame
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -13,16 +16,17 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.io.IOException
-import java.net.SocketTimeoutException
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Duration
+import java.time.Instant
 
 /** Der Ausschnitt, den die Karte zeigen soll. */
 sealed interface Viewport {
@@ -43,10 +47,6 @@ data class MapUiState(
     val viewport: Viewport = Viewport.Germany,
     val online: Boolean = true,
     val mapFailed: Boolean = false,
-    val radar: RadarImage? = null,
-    /** Neuere Bilder fehlen schon so lange, dass [radar] nicht mehr als aktuell gelten darf. */
-    val radarOutdated: Boolean = false,
-    val radarFailed: Boolean = false,
 )
 
 /**
@@ -55,81 +55,87 @@ data class MapUiState(
  */
 class MapViewModel(
     private val positions: Flow<Position>,
-    private val online: Flow<Boolean>,
-    private val loadRadar: suspend () -> RadarImage,
+    private val connection: Flow<Connection>,
+    loadNewest: suspend (now: Instant, known: Instant?) -> NewestMeasurement,
+    loadImage: suspend (RadarFrame) -> ByteArray,
+    radarCache: RadarCache,
     /** Zeit seit dem Start des Geräts. Anders als die Uhrzeit lässt sie sich nicht verstellen. */
     private val elapsedMillis: () -> Long = SystemClock::elapsedRealtime,
 ) : ViewModel() {
     private val mutableUiState = MutableStateFlow(MapUiState())
     val uiState: StateFlow<MapUiState> = mutableUiState.asStateFlow()
 
+    private val mutableRadar = MutableStateFlow(RadarState())
+    val radar: StateFlow<RadarState> = mutableRadar.asStateFlow()
+
+    private val loader = RadarLoader(mutableRadar, loadNewest, loadImage, radarCache, elapsedMillis)
     private var lastPosition: Position? = null
-    private var nextRadarLoad = 0L
-    private var radarOutdatedAt = 0L
-    private var retriedRadarSoon = false
 
     /**
-     * Lädt Radarbilder, solange jemand zuhört und ein Netz da ist. Die kurze Nachfrist überbrückt das Drehen des
-     * Geräts, damit ein laufender Download dabei nicht abbricht und von vorn beginnt.
+     * Lädt Radarbilder und spielt sie ab, solange jemand zuhört. Die kurze Nachfrist überbrückt das Drehen des Geräts,
+     * damit ein laufender Download dabei nicht abbricht und die Animation nicht stockt.
      */
     private val radarUpdates =
-        flow<Unit> {
-            online.distinctUntilChanged().collectLatest { isOnline -> if (isOnline) keepRadarCurrent() }
+        channelFlow<Unit> {
+            launch { loader.keepLoaded(connection) }
+            launch { radar.map { it.playing }.distinctUntilChanged().collectLatest { playing -> if (playing) play() } }
         }.shareIn(viewModelScope, SharingStarted.WhileSubscribed(ROTATION_GRACE_MS))
 
     /** Läuft, solange die Oberfläche sichtbar ist. Im Hintergrund fragt die App also keinen Standort ab und lädt nichts. */
     suspend fun observeDevice() {
         coroutineScope {
             launch { positions.collect(::onPosition) }
-            launch { online.collect { value -> mutableUiState.update { it.copy(online = value) } } }
+            launch { connection.collect { value -> mutableUiState.update { it.copy(online = value != Connection.NONE) } } }
             launch { radarUpdates.collect {} }
-            launch { uiState.map { it.radar }.distinctUntilChanged().collectLatest(::markWhenOutdated) }
+            launch { radar.map { it.arrival }.distinctUntilChanged().collectLatest(::keepTime) }
         }
     }
 
-    private suspend fun keepRadarCurrent() {
+    /** Führt die Uhrzeit nach. An ihr hängen die Marke „jetzt“ und die Frage, ob die Bilder veraltet sind. */
+    private suspend fun keepTime(arrival: RadarArrival?) {
         while (true) {
-            delay(nextRadarLoad - elapsedMillis())
-            val pause =
-                try {
-                    onRadarLoaded(loadRadar())
-                    retriedRadarSoon = false
-                    REFRESH_INTERVAL
-                } catch (_: RadarUnavailableException) {
-                    onRadarFailed()
-                    retriedRadarSoon = false
-                    REFRESH_INTERVAL
-                } catch (_: SocketTimeoutException) {
-                    onRadarFailed()
-                    REFRESH_INTERVAL
-                } catch (_: IOException) {
-                    // Der DWD hat nicht geantwortet, oft nur ein Funkloch. Dann lohnt sich ein einziger früher Versuch.
-                    onRadarFailed()
-                    if (retriedRadarSoon) REFRESH_INTERVAL else RETRY_INTERVAL.also { retriedRadarSoon = true }
-                }
-            nextRadarLoad = elapsedMillis() + pause.toMillis()
+            val now = arrival?.timeAt(elapsedMillis()) ?: return
+            // Im selben Augenblick kann schon eine neue Messung angekommen sein.
+            mutableRadar.update { if (it.arrival === arrival) it.copy(now = now) else it }
+            // Aufgerundet, sonst endet das Warten Bruchteile einer Millisekunde zu früh und beginnt noch einmal.
+            val untilOutdated =
+                Duration.between(now, arrival.run + RadarState.OUTDATED_AFTER).plusNanos(999_999).toMillis()
+            delay(if (untilOutdated in 1..<CLOCK_INTERVAL_MS) untilOutdated else CLOCK_INTERVAL_MS)
         }
     }
 
-    private fun onRadarLoaded(image: RadarImage) {
-        val untilOutdated = OUTDATED_AFTER - image.age
-        radarOutdatedAt = elapsedMillis() + untilOutdated.toMillis()
-        mutableUiState.update {
-            it.copy(radar = image, radarOutdated = !untilOutdated.isPositive, radarFailed = false)
+    private suspend fun play() {
+        while (true) {
+            delay(FRAME_MS)
+            nextPlayable()?.let { frame -> mutableRadar.update { it.choose(frame.time) } }
         }
     }
 
-    private suspend fun markWhenOutdated(image: RadarImage?) {
-        if (image == null) return
-        delay(radarOutdatedAt - elapsedMillis())
-        // Im selben Augenblick kann schon ein neues Bild angekommen sein.
-        mutableUiState.update { if (it.radar === image) it.copy(radarOutdated = true) else it }
+    /** Das nächste Bild, das da ist oder gleich ankommt. Alle anderen überspringt die Animation. */
+    private suspend fun nextPlayable(): RadarFrame? {
+        var frame = radar.value.position ?: return null
+        repeat(radar.value.frames.size - 1) {
+            frame = radar.value.after(frame)
+            withTimeoutOrNull(MAX_WAIT_MS) { radar.first { !it.isAwaited(frame) } }
+            if (frame in radar.value.available) return frame
+        }
+        return null
     }
 
-    private fun onRadarFailed() = mutableUiState.update { it.copy(radarFailed = true) }
+    fun onPlayPause() = mutableRadar.update { it.copy(playing = !it.playing, used = true) }
 
-    /** Das geladene Bild ließ sich nicht darstellen. Seine Uhrzeit allein sähe nach „kein Regen“ aus. */
-    fun onRadarUnreadable() = mutableUiState.update { it.copy(radar = null, radarFailed = true) }
+    /** Der Nutzer hat den Regler angefasst, vielleicht ohne ihn schon bis zum nächsten Bild zu bewegen. */
+    fun onSliderGrabbed() = mutableRadar.update { it.copy(playing = false, used = true) }
+
+    fun onTimeChosen(time: Instant) = mutableRadar.update { it.copy(playing = false, used = true).choose(time) }
+
+    /** Wer auf der neuesten Messung steht, folgt ihr. */
+    private fun RadarState.choose(time: Instant) = copy(chosenTime = time.takeIf { it != arrival?.run })
+
+    suspend fun radarPng(frame: RadarFrame): ByteArray? = loader.read(frame)
+
+    /** Das Bild ließ sich nicht darstellen, die Datei ist also beschädigt. */
+    suspend fun onRadarUnreadable(frame: RadarFrame) = loader.onUnreadable(frame)
 
     private fun onPosition(position: Position) {
         lastPosition = position
@@ -163,12 +169,13 @@ class MapViewModel(
     private fun showViewport(viewport: Viewport) = mutableUiState.update { it.copy(viewport = viewport) }
 
     private companion object {
-        /** Öfter soll niemand die Bilder beim DWD abrufen. */
-        val REFRESH_INTERVAL: Duration = Duration.ofMinutes(5)
-        val RETRY_INTERVAL: Duration = Duration.ofMinutes(1)
-
-        /** Läuft alles normal, ist ein Bild höchstens gut 10 Minuten alt: bis zu 5 beim Erscheinen und 5 bis zum nächsten. */
-        val OUTDATED_AFTER: Duration = Duration.ofMinutes(15)
         const val ROTATION_GRACE_MS = 2_000L
+        const val CLOCK_INTERVAL_MS = 60_000L
+
+        /** 37 Bilder in rund zehn Sekunden. */
+        const val FRAME_MS = 270L
+
+        /** So lange wartet die Animation auf ein Bild, das noch unterwegs ist. */
+        const val MAX_WAIT_MS = 2_000L
     }
 }

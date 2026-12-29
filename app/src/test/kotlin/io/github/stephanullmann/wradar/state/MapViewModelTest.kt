@@ -1,12 +1,15 @@
 package io.github.stephanullmann.wradar.state
 
+import io.github.stephanullmann.wradar.data.Connection
+import io.github.stephanullmann.wradar.data.NewestMeasurement
 import io.github.stephanullmann.wradar.data.Position
-import io.github.stephanullmann.wradar.data.RadarImage
+import io.github.stephanullmann.wradar.data.RadarCache
 import io.github.stephanullmann.wradar.data.RadarUnavailableException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -19,15 +22,16 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNotSame
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
 import java.net.SocketTimeoutException
+import java.nio.file.Files
 import java.time.Instant
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.microseconds
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -40,7 +44,9 @@ class MapViewModelTest {
     private val hamburg = Position(53.55, 9.99)
 
     private val positions = MutableSharedFlow<Position>()
-    private val online = MutableStateFlow(true)
+
+    /** Nach Volumen abgerechnet, damit hier nur die neueste Messung lädt. Die übrigen Bilder prüft [RadarLoaderTest]. */
+    private val connection = MutableStateFlow(Connection.METERED)
 
     /** Alle Wartezeiten laufen in Testzeit, siehe [advanceTimeBy]. */
     private val dispatcher = UnconfinedTestDispatcher().also { Dispatchers.setMain(it) }
@@ -48,24 +54,42 @@ class MapViewModelTest {
 
     /** Wann geladen wurde, seit Beginn des Tests. */
     private val loads = mutableListOf<Duration>()
-    private var radarSource: suspend () -> RadarImage = { image() }
-    private val viewModel =
-        MapViewModel(
-            positions,
-            online,
-            loadRadar = {
-                loads += elapsedMillis().milliseconds
-                radarSource()
-            },
-            elapsedMillis,
-        )
-    private val uiState get() = viewModel.uiState.value
+    private var radarSource: suspend () -> NewestMeasurement = { measurement() }
+    private val directory = Files.createTempDirectory("radar").toFile()
+    private val viewModel: MapViewModel =
+        createViewModel(connection) {
+            loads += elapsedMillis().milliseconds
+            radarSource()
+        }
+    private val radar: RadarState get() = viewModel.radar.value
     private val viewport get() = viewModel.uiState.value.viewport
 
-    private fun image(age: Duration = Duration.ZERO) = RadarImage(Instant.EPOCH, age.toJavaDuration(), byteArrayOf())
+    /** Jede neue Messung trägt absichtlich eine Uhrzeit, die zu keiner Uhr passt. */
+    private fun measurement(age: Duration = Duration.ZERO): NewestMeasurement {
+        val run = Instant.EPOCH.plusSeconds(loads.size * 300L)
+        return NewestMeasurement(run, run + age.toJavaDuration(), byteArrayOf())
+    }
+
+    private fun createViewModel(
+        connection: Flow<Connection>,
+        loadNewest: suspend () -> NewestMeasurement,
+    ) = MapViewModel(
+        positions,
+        connection,
+        loadNewest = { _, _ -> loadNewest() },
+        loadImage = {
+            assertEquals("Nur die neueste Messung", radar.position, it)
+            awaitCancellation()
+        },
+        radarCache = RadarCache(directory, bootCount = 1, dispatcher),
+        elapsedMillis,
+    )
 
     @After
-    fun resetMain() = Dispatchers.resetMain()
+    fun cleanUp() {
+        Dispatchers.resetMain()
+        directory.deleteRecursively()
+    }
 
     private fun runObserving(test: suspend TestScope.() -> Unit) =
         runTest(dispatcher) {
@@ -144,9 +168,9 @@ class MapViewModelTest {
     @Test
     fun `reports a lost and restored connection`() =
         runObserving {
-            online.value = false
+            connection.value = Connection.NONE
             assertFalse(viewModel.uiState.value.online)
-            online.value = true
+            connection.value = Connection.METERED
             assertTrue(viewModel.uiState.value.online)
         }
 
@@ -161,11 +185,11 @@ class MapViewModelTest {
     @Test
     fun `loads the radar at once and then every five minutes`() =
         runObserving {
-            val first = uiState.radar
+            val first = radar.position
             assertNotNull(first)
             advanceTimeBy(11.minutes)
             assertEquals(listOf(0.minutes, 5.minutes, 10.minutes), loads)
-            assertNotSame(first, uiState.radar)
+            assertNotEquals(first, radar.position)
         }
 
     @Test
@@ -187,16 +211,16 @@ class MapViewModelTest {
     @Test
     fun `rotating does not restart a running download`() =
         runTest(dispatcher) {
-            val download = CompletableDeferred<RadarImage>()
+            val download = CompletableDeferred<NewestMeasurement>()
             radarSource = { download.await() }
             val beforeRotation = launch { viewModel.observeDevice() }
             beforeRotation.cancel()
             advanceTimeBy(1.seconds)
             backgroundScope.launch { viewModel.observeDevice() }
-            val image = image()
-            download.complete(image)
+            val measurement = measurement()
+            download.complete(measurement)
             assertEquals(1, loads.size)
-            assertSame(image, uiState.radar)
+            assertEquals(measurement.run, radar.position?.time)
         }
 
     @Test
@@ -224,21 +248,16 @@ class MapViewModelTest {
     fun `a repeated online message does not restart a running download`() =
         runTest(dispatcher) {
             // Anders als ein StateFlow gibt dieser Flow jede Meldung weiter, so wie NetworkRepository beim Start.
-            val repeating = MutableSharedFlow<Boolean>()
+            val repeating = MutableSharedFlow<Connection>()
             var started = 0
             val viewModel =
-                MapViewModel(
-                    positions,
-                    repeating,
-                    loadRadar = {
-                        started++
-                        awaitCancellation()
-                    },
-                    elapsedMillis,
-                )
+                createViewModel(repeating) {
+                    started++
+                    awaitCancellation()
+                }
             backgroundScope.launch { viewModel.observeDevice() }
-            repeating.emit(true)
-            repeating.emit(true)
+            repeating.emit(Connection.METERED)
+            repeating.emit(Connection.METERED)
             assertEquals(1, started)
         }
 
@@ -246,8 +265,8 @@ class MapViewModelTest {
     fun `a missing answer is retried once after a minute and then every five minutes`() {
         radarSource = { throw IOException() }
         runObserving {
-            assertTrue(uiState.radarFailed)
-            assertEquals(null, uiState.radar)
+            assertTrue(radar.refreshFailed)
+            assertEquals(null, radar.position)
             advanceTimeBy(12.minutes)
             assertEquals(listOf(0.minutes, 1.minutes, 6.minutes, 11.minutes), loads)
         }
@@ -257,9 +276,9 @@ class MapViewModelTest {
     fun `an answer allows another early retry`() {
         radarSource = { throw IOException() }
         runObserving {
-            radarSource = { image() }
+            radarSource = { measurement() }
             advanceTimeBy(2.minutes)
-            assertFalse(uiState.radarFailed)
+            assertFalse(radar.refreshFailed)
             radarSource = { throw IOException() }
             advanceTimeBy(6.minutes)
             assertEquals(listOf(0.minutes, 1.minutes, 6.minutes, 7.minutes), loads)
@@ -270,7 +289,7 @@ class MapViewModelTest {
     fun `an overloaded server is not asked again early`() {
         radarSource = { throw SocketTimeoutException() }
         runObserving {
-            assertTrue(uiState.radarFailed)
+            assertTrue(radar.refreshFailed)
             advanceTimeBy(6.minutes)
             assertEquals(listOf(0.minutes, 5.minutes), loads)
         }
@@ -280,7 +299,7 @@ class MapViewModelTest {
     fun `a refusal by the server is reported and respects the interval`() {
         radarSource = { throw RadarUnavailableException("HTTP 503") }
         runObserving {
-            assertTrue(uiState.radarFailed)
+            assertTrue(radar.refreshFailed)
             advanceTimeBy(5.minutes)
             assertEquals(1, loads.size)
             advanceTimeBy(1.milliseconds)
@@ -291,42 +310,51 @@ class MapViewModelTest {
     @Test
     fun `an image without successor stays visible but becomes outdated after fifteen minutes`() =
         runObserving {
-            val shown = uiState.radar
+            val shown = radar.position
             radarSource = { throw IOException() }
             advanceTimeBy(15.minutes)
-            assertFalse(uiState.radarOutdated)
+            assertFalse(radar.outdated)
             advanceTimeBy(1.milliseconds)
-            assertTrue(uiState.radarOutdated)
-            assertSame(shown, uiState.radar)
+            assertTrue(radar.outdated)
+            assertEquals(shown, radar.position)
 
-            radarSource = { image() }
+            radarSource = { measurement() }
             advanceTimeBy(1.minutes)
-            assertFalse(uiState.radarOutdated)
+            assertFalse(radar.outdated)
         }
 
     @Test
     fun `an image that is already old when it arrives is outdated`() {
-        radarSource = { image(age = 15.minutes) }
+        radarSource = { measurement(age = 15.minutes) }
         // Kein Zustand dazwischen darf das alte Bild als aktuell zeigen.
-        val states = mutableListOf<MapUiState>()
+        val states = mutableListOf<RadarState>()
         runTest(dispatcher) {
-            backgroundScope.launch { viewModel.uiState.collect { states += it } }
+            backgroundScope.launch { viewModel.radar.collect { states += it } }
             backgroundScope.launch { viewModel.observeDevice() }
         }
-        assertTrue(states.any { it.radar != null })
-        assertTrue(states.filter { it.radar != null }.all { it.radarOutdated })
+        assertTrue(states.any { it.position != null })
+        assertTrue(states.filter { it.position != null }.all { it.outdated })
     }
 
     @Test
     fun `the time until an image is outdated ignores the clock and starts with its age on arrival`() {
-        // Das Bild trägt absichtlich eine Uhrzeit, die zu keiner Uhr passt, siehe [image].
-        radarSource = { image(age = 6.minutes) }
+        radarSource = { measurement(age = 6.minutes) }
         runObserving {
             radarSource = { throw IOException() }
             advanceTimeBy(9.minutes)
-            assertFalse(uiState.radarOutdated)
+            assertFalse(radar.outdated)
             advanceTimeBy(1.milliseconds)
-            assertTrue(uiState.radarOutdated)
+            assertTrue(radar.outdated)
+        }
+    }
+
+    @Test
+    fun `an image becomes outdated on time although the clock of the weather service has fractions of milliseconds`() {
+        radarSource = { measurement(age = 6.minutes + 700.microseconds) }
+        runObserving {
+            radarSource = { throw IOException() }
+            advanceTimeBy(9.minutes + 1.milliseconds)
+            assertTrue(radar.outdated)
         }
     }
 
@@ -335,28 +363,30 @@ class MapViewModelTest {
         runTest(dispatcher) {
             val visible = launch { viewModel.observeDevice() }
             visible.cancel()
-            online.value = false
+            connection.value = Connection.NONE
             advanceTimeBy(60.minutes)
             backgroundScope.launch { viewModel.observeDevice() }
-            assertTrue(uiState.radarOutdated)
+            assertTrue(radar.outdated)
             assertEquals(1, loads.size)
         }
 
     @Test
     fun `waits for a connection before loading`() {
-        online.value = false
+        connection.value = Connection.NONE
         runObserving {
             assertEquals(0, loads.size)
-            online.value = true
+            connection.value = Connection.METERED
             assertEquals(1, loads.size)
         }
     }
 
     @Test
-    fun `an unreadable image shows no time`() =
+    fun `an unreadable image is taken off the map and loaded again`() =
         runObserving {
-            viewModel.onRadarUnreadable()
-            assertEquals(null, uiState.radar)
-            assertTrue(uiState.radarFailed)
+            val unreadable = checkNotNull(radar.position)
+            assertTrue(unreadable in radar.available)
+            viewModel.onRadarUnreadable(unreadable)
+            assertFalse(unreadable in radar.available)
+            assertTrue(radar.isAwaited(unreadable))
         }
 }
