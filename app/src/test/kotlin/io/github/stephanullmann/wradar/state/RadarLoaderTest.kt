@@ -449,10 +449,10 @@ class RadarLoaderTest {
     }
 
     @Test
-    fun `slow images do not hold up the next measurement`() {
-        latency = { if (it.time == newestRun) 1.seconds else 70.seconds }
+    fun `no more old images start when the next measurement is due`() {
+        latency = { if (it.time == newestRun) 1.seconds else 60.seconds }
         runVisible {
-            // Fünf Runden zu vier Bildern beginnen, bevor die nächste Messung nach fünf Minuten fällig ist.
+            // Fünf Runden zu vier Bildern. Die letzte endet genau in dem Augenblick, in dem die nächste Messung fällig ist.
             advanceTimeBy(6.minutes)
             val next = start + RADAR_STEP
             assertEquals(RadarFrame(next, next), requests[1 + 5 * 4])
