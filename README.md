@@ -65,7 +65,7 @@ mkdir -p ~/.local/bin && cd "$(mktemp -d)" \
 
 ### Abhängigkeiten ändern
 
-Die Versionen stehen in `gradle/libs.versions.toml`. Nach jeder Änderung muss die Lock-Datei neu geschrieben werden, die der Scan liest, sonst bricht der Build ab:
+Die Versionen stehen in `gradle/libs.versions.toml`. Nach jeder Änderung muss die Lock-Datei neu geschrieben werden, die der Scan liest. Sonst bricht der Build ab oder bleibt bei den bisherigen Versionen:
 
 ```sh
 ./gradlew :app:dependencies --write-locks

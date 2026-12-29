@@ -41,8 +41,8 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
 }
 
-// osv-scanner liest die aufgelösten Versionen aus app/gradle.lockfile. STRICT lässt den Build scheitern,
-// wenn die Datei fehlt oder nicht mehr zu den Abhängigkeiten passt, der Scan prüft also nie einen alten Stand.
+// osv-scanner liest die Versionen aus app/gradle.lockfile. Gradle baut genau mit diesen Versionen oder bricht ab,
+// mit STRICT auch dann, wenn die Datei fehlt. Der Scan prüft also immer, was wirklich gebaut wird.
 // Gesperrt ist, was in der App landet oder in den Tests läuft, nicht das Innenleben von Android Lint und ktlint.
 dependencyLocking {
     lockMode = LockMode.STRICT
