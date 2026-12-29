@@ -49,6 +49,10 @@ android {
 
     buildTypes {
         release {
+            // R8 entfernt ungenutzten Code und kürzt Namen. Was MapLibre aus C++ aufruft, schützt es mit eigenen Regeln.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
             // Debug-Schlüssel, damit installRelease ohne Geheimnisse läuft. Für eine Weitergabe ist ein eigener nötig.
             signingConfig = signingConfigs.getByName("debug")
         }
