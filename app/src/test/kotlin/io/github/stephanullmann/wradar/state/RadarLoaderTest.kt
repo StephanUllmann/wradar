@@ -192,6 +192,27 @@ class RadarLoaderTest {
     }
 
     @Test
+    fun `with a volume charge a chosen time loads again after returning to the app`() {
+        connection.value = Connection.METERED
+        runTest(dispatcher) {
+            val visible = show()
+            advanceTimeBy(2.seconds)
+            chooseFrame(20)
+            advanceTimeBy(30.seconds)
+            val chosen = radar.position?.time
+            visible.cancel()
+            advanceTimeBy(5.minutes)
+            assertFalse(radar.used)
+            newRequests()
+            show()
+            advanceTimeBy(30.seconds)
+            assertEquals(chosen, radar.position?.time)
+            assertTrue(radar.position in radar.available)
+            assertTrue(requests.size > 1)
+        }
+    }
+
+    @Test
     fun `changing to a network with a volume charge stops the background loading`() =
         runVisible {
             advanceTimeBy(3500.milliseconds)
@@ -497,6 +518,71 @@ class RadarLoaderTest {
             assertTrue("Es waren ${requests.size}", requests.size <= 1 + 7)
         }
     }
+
+    @Test
+    fun `a failing server stays paused while dragging, rotating, switching networks or returning to the app`() =
+        runTest(dispatcher) {
+            var visible = show()
+            advanceTimeBy(2.seconds)
+            // Ab hier versagt der DWD bei Bildern und später auch bei der nächsten Messung.
+            failure = { RadarUnavailableException("HTTP 503") }
+            advanceTimeBy(10.seconds)
+            newRequests()
+
+            // Ziehen am Regler, Drehen, Netzwechsel und Zurückkehren aus dem Hintergrund: keine neue Anfrage.
+            chooseFrame(25)
+            chooseFrame(5)
+            visible.cancel()
+            advanceTimeBy(1.seconds)
+            visible = show()
+            connection.value = Connection.METERED
+            connection.value = Connection.UNMETERED
+            visible.cancel()
+            advanceTimeBy(30.seconds)
+            visible = show()
+            advanceTimeBy(30.seconds)
+            assertEquals(emptyList<RadarFrame>(), requests)
+
+            // Nach fünf Minuten schlägt auch die neue Messung fehl; Zurückkehren setzt diese Pause nicht zurück.
+            advanceTimeBy(4.minutes)
+            assertTrue(radar.refreshFailed)
+            assertEquals(1, newRequests().size)
+            visible.cancel()
+            advanceTimeBy(1.minutes)
+            visible = show()
+            advanceTimeBy(1.minutes)
+            assertEquals(emptyList<RadarFrame>(), requests)
+        }
+
+    @Test
+    fun `cancelling a failing download round still pauses further requests`() =
+        runTest(dispatcher) {
+            var slow = true
+            latency = {
+                if (it.time == newestRun) {
+                    1.seconds
+                } else if (slow) {
+                    slow = false
+                    30.seconds
+                } else {
+                    1.seconds
+                }
+            }
+            failure = { if (it.time == newestRun) null else RadarUnavailableException("HTTP 503") }
+            val visible = show()
+            // Drei Anfragen scheitern sofort mit 503, die vierte hängt noch.
+            advanceTimeBy(5.seconds)
+            assertEquals(5, newRequests().size)
+
+            // Netzwechsel und Rückkehr aus dem Hintergrund brechen die Runde ab, ohne die Pause zu verlieren.
+            connection.value = Connection.NONE
+            connection.value = Connection.UNMETERED
+            visible.cancel()
+            advanceTimeBy(10.seconds)
+            show()
+            advanceTimeBy(1.minutes)
+            assertEquals(emptyList<RadarFrame>(), requests)
+        }
 
     // Regler
 

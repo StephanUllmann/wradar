@@ -128,29 +128,35 @@ class RadarLoader(
         val asked = mutableSetOf<RadarFrame>()
         var missingAtServer = 0
         var failure: IOException? = null
-        coroutineScope {
-            repeat(PARALLEL_LOADS) {
-                launch {
-                    while (failure == null && missingAtServer < MAX_MISSING && elapsedMillis() < nextRefresh) {
-                        val frame = state.value.nextToLoad(metered, asked) ?: break
-                        asked += frame
-                        try {
-                            cache.save(frame, loadImage(frame))
-                            state.update { it.copy(available = it.available + frame, failed = it.failed - frame) }
-                        } catch (e: IOException) {
-                            if (e is RadarImageMissingException) missingAtServer++ else failure = e
-                            state.update { it.copy(failed = it.failed + frame) }
+        var completed = false
+        try {
+            coroutineScope {
+                repeat(PARALLEL_LOADS) {
+                    launch {
+                        while (failure == null && missingAtServer < MAX_MISSING && elapsedMillis() < nextRefresh) {
+                            val frame = state.value.nextToLoad(metered, asked) ?: break
+                            asked += frame
+                            try {
+                                cache.save(frame, loadImage(frame))
+                                state.update { it.copy(available = it.available + frame, failed = it.failed - frame) }
+                            } catch (e: IOException) {
+                                if (e is RadarImageMissingException) missingAtServer++ else failure = e
+                                state.update { it.copy(failed = it.failed + frame) }
+                            }
                         }
                     }
                 }
             }
-        }
-        val serverFailure = failure
-        if (serverFailure != null) {
-            imagesPausedUntil = elapsedMillis() + imageRetries.pauseAfter(serverFailure).toMillis()
-        } else {
-            imageRetries.reset()
-            if (missingAtServer > 0) imagesPausedUntil = nextTryForMissing()
+            completed = true
+        } finally {
+            // Auch bei Abbruch (Netzwechsel oder Hintergrund) darf ein bereits gescheiterter DWD seine Pause behalten.
+            val serverFailure = failure
+            if (serverFailure != null) {
+                imagesPausedUntil = elapsedMillis() + imageRetries.pauseAfter(serverFailure).toMillis()
+            } else {
+                if (completed) imageRetries.reset()
+                if (missingAtServer > 0) imagesPausedUntil = nextTryForMissing()
+            }
         }
     }
 
