@@ -1,6 +1,8 @@
 package io.github.stephanullmann.wradar.state
 
 import io.github.stephanullmann.wradar.data.Connection
+import io.github.stephanullmann.wradar.data.Marker
+import io.github.stephanullmann.wradar.data.MarkerStore
 import io.github.stephanullmann.wradar.data.NewestMeasurement
 import io.github.stephanullmann.wradar.data.Position
 import io.github.stephanullmann.wradar.data.RadarCache
@@ -13,10 +15,12 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -24,8 +28,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.nio.file.Files
@@ -58,6 +64,9 @@ class MapViewModelTest {
     private var radarSource: suspend () -> NewestMeasurement = { measurement() }
     private val directory = Files.createTempDirectory("radar").toFile()
 
+    private val markerFile = File(directory, "markers.txt")
+    private var markerStore = MarkerStore(markerFile, dispatcher)
+
     /** Das Einspielen der Karte läuft, bis ein Test das Ergebnis nennt. */
     private val installation = CompletableDeferred<Boolean>()
     private var rechecks = 0
@@ -88,6 +97,7 @@ class MapViewModelTest {
             awaitCancellation()
         },
         radarCache = RadarCache(directory, bootCount = 1, dispatcher),
+        markerStore,
         installMap = { installation.await() },
         recheckTiles = { rechecks++ },
         elapsedMillis,
@@ -452,5 +462,183 @@ class MapViewModelTest {
             viewModel.onRadarUnreadable(unreadable)
             assertFalse(unreadable in radar.available)
             assertTrue(radar.isAwaited(unreadable))
+        }
+
+    private val markers get() = viewModel.markers.value
+    private val names get() = markers.markers.map { it.name }
+
+    private fun addMarker(
+        name: String,
+        position: Position = berlin,
+    ) {
+        viewModel.onMapLongPressed(position)
+        viewModel.onNameConfirmed(name)
+    }
+
+    /** Dasselbe wie ein Neustart der App. */
+    private fun storedNames() =
+        createViewModel(connection) { awaitCancellation() }.let {
+            it.markers.value.markers
+                .map(Marker::name)
+        }
+
+    @Test
+    fun `a long press and a name set a marker`() {
+        viewModel.onMapLongPressed(hamburg)
+        assertEquals(MarkerDialog.New(hamburg), markers.dialog)
+        assertEquals(emptyList<Marker>(), markers.markers)
+        viewModel.onNameConfirmed("  Gärtnerei\nGroß ")
+        assertNull(markers.dialog)
+        assertEquals("Gärtnerei Groß" to hamburg, markers.markers.single().run { name to position })
+        assertEquals(listOf("Gärtnerei Groß"), storedNames())
+    }
+
+    @Test
+    fun `a blank name is not saved and keeps the dialog open`() {
+        for (blank in listOf("", "   ", "\u00A0\t\n", "\u0085", "\u0085 \n\u0085")) {
+            viewModel.onMapLongPressed(berlin)
+            viewModel.onNameConfirmed(blank)
+            assertEquals(MarkerDialog.New(berlin), markers.dialog)
+        }
+        assertFalse(markerFile.exists())
+    }
+
+    @Test
+    fun `a pasted line break cannot erase existing markers on restart`() {
+        addMarker("Zuhause")
+        addMarker("\u0085")
+        assertEquals(MarkerDialog.New(berlin), markers.dialog)
+        viewModel.onNameConfirmed("\u0085Gärtnerei\u0085Groß\u0085")
+        assertEquals(listOf("Zuhause", "Gärtnerei Groß"), storedNames())
+    }
+
+    @Test
+    fun `cancelling a dialog changes nothing`() {
+        viewModel.onMapLongPressed(berlin)
+        viewModel.onDialogDismissed()
+        viewModel.onNameConfirmed("Garten")
+        viewModel.onDeleteConfirmed()
+        assertEquals(MarkerState(), markers)
+        assertFalse(markerFile.exists())
+    }
+
+    @Test
+    fun `selects a marker and lets go of it`() {
+        addMarker("Zuhause")
+        addMarker("Garten", potsdam)
+        val garden = markers.markers.last()
+        viewModel.onMapTapped(garden.id)
+        assertEquals(garden, markers.selected)
+        viewModel.onMapTapped(null)
+        assertNull(markers.selected)
+    }
+
+    @Test
+    fun `renames only the chosen marker and keeps it selected`() {
+        addMarker("Zuhause")
+        addMarker("Garten", potsdam)
+        val garden = markers.markers.last()
+        viewModel.onMapTapped(garden.id)
+        viewModel.onRename(garden)
+        viewModel.onNameConfirmed("Schrebergarten")
+        assertEquals(garden.copy(name = "Schrebergarten"), markers.selected)
+        assertEquals(listOf("Zuhause", "Schrebergarten"), names)
+        assertEquals(listOf("Zuhause", "Schrebergarten"), storedNames())
+    }
+
+    @Test
+    fun `deletes only after the question`() {
+        addMarker("Zuhause")
+        addMarker("Garten", potsdam)
+        val home = markers.markers.first()
+        viewModel.onMapTapped(home.id)
+        viewModel.onDelete(home)
+        assertEquals(listOf("Zuhause", "Garten"), names)
+        viewModel.onDeleteConfirmed()
+        assertNull(markers.selected)
+        assertEquals(listOf("Garten"), names)
+        assertEquals(listOf("Garten"), storedNames())
+    }
+
+    @Test
+    fun `a failed save is reported and not shown as saved`() {
+        addMarker("Zuhause")
+        val home = markers.markers.single()
+        val obstacle = File(directory, "markers.txt.tmp").apply { mkdir() }
+        addMarker("Garten")
+        assertTrue(markers.saveFailed)
+        assertEquals(listOf("Zuhause"), names)
+        viewModel.onSaveFailureShown()
+        viewModel.onDelete(home)
+        viewModel.onDeleteConfirmed()
+        assertTrue(markers.saveFailed)
+        assertEquals(listOf("Zuhause"), names)
+        obstacle.delete()
+        assertEquals(listOf("Zuhause"), storedNames())
+    }
+
+    @Test
+    fun `a read failure during a rename keeps every marker and reports a failed save`() {
+        addMarker("Zuhause")
+        addMarker("Garten", potsdam)
+        val home = markers.markers.first()
+        viewModel.onMapTapped(home.id)
+        viewModel.onRename(home)
+        markerFile.writeText("Unsinn")
+        viewModel.onNameConfirmed("Wohnung")
+        assertTrue(markers.saveFailed)
+        assertEquals(listOf("Zuhause", "Garten"), names)
+        assertEquals(home, markers.selected)
+        assertEquals("Unsinn", markerFile.readText())
+    }
+
+    @Test
+    fun `says that the markers are unreadable until a new one is saved`() {
+        markerFile.writeText("Unsinn")
+        val restarted = createViewModel(connection) { awaitCancellation() }
+        assertTrue(restarted.markers.value.unreadable)
+        restarted.onMapLongPressed(berlin)
+        restarted.onNameConfirmed("Garten")
+        assertFalse(restarted.markers.value.unreadable)
+        assertEquals(listOf("Garten"), storedNames())
+    }
+
+    @Test
+    fun `a file that is readable again keeps its markers`() {
+        addMarker("Zuhause")
+        val intact = markerFile.readText()
+        markerFile.writeText("Unsinn")
+        val restarted = createViewModel(connection) { awaitCancellation() }
+        markerFile.writeText(intact)
+        restarted.onMapLongPressed(berlin)
+        restarted.onNameConfirmed("Garten")
+        assertEquals(
+            listOf("Zuhause", "Garten"),
+            restarted.markers.value.markers
+                .map { it.name },
+        )
+        assertEquals(listOf("Zuhause", "Garten"), storedNames())
+    }
+
+    /** Hier wartet jeder Zugriff auf die Datei, bis der Test ihn mit runCurrent() laufen lässt. */
+    @Test
+    fun `a change before the first read and a second right after lose nothing`() =
+        runTest(dispatcher) {
+            addMarker("Zuhause")
+            markerStore = MarkerStore(markerFile, StandardTestDispatcher(testScheduler))
+            val restarted = createViewModel(connection) { awaitCancellation() }
+            for (name in listOf("Garten", "Büro")) {
+                restarted.onMapLongPressed(potsdam)
+                restarted.onNameConfirmed(name)
+            }
+            assertEquals(emptyList<Marker>(), restarted.markers.value.markers)
+            runCurrent()
+            val expected = listOf("Zuhause", "Garten", "Büro")
+            assertEquals(
+                expected,
+                restarted.markers.value.markers
+                    .map { it.name },
+            )
+            assertEquals(expected, MarkerStore(markerFile, dispatcher).read().map { it.name })
         }
 }

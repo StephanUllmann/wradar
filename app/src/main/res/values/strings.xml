@@ -26,6 +26,17 @@
     <string name="legend_range">%1$s – %2$s</string>
     <string name="legend_from">ab %1$s</string>
     <string name="legend_no_data">Hier misst kein Radar</string>
+    <string name="marker_new_title">Neue Markierung</string>
+    <string name="marker_rename_title">Markierung umbenennen</string>
+    <string name="marker_delete_title">Markierung löschen?</string>
+    <string name="marker_delete_text">„%1$s“ verschwindet von der Karte. Das lässt sich nicht rückgängig machen.</string>
+    <string name="marker_name">Name</string>
+    <string name="marker_rename">Umbenennen</string>
+    <string name="marker_delete">Löschen</string>
+    <string name="save">Speichern</string>
+    <string name="cancel">Abbrechen</string>
+    <string name="markers_unreadable">Deine Markierungen lassen sich nicht lesen. Die Datei mit ihnen bleibt erhalten.</string>
+    <string name="marker_save_failed">Das Speichern ist fehlgeschlagen. Deine Markierungen sind unverändert.</string>
     <string name="map_description">Karte. Mit zwei Fingern verschieben oder zoomen.</string>
     <string name="map_attribution"><![CDATA[<a href="https://openfreemap.org">OpenFreeMap</a> <a href="https://www.openmaptiles.org/">© OpenMapTiles</a> Daten von <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a><br>Radar: <a href="https://www.dwd.de">Deutscher Wetterdienst</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.de">CC BY 4.0</a>)]]></string>
 </resources>

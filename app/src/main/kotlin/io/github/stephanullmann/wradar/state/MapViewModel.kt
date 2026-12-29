@@ -4,11 +4,14 @@ import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.stephanullmann.wradar.data.Connection
+import io.github.stephanullmann.wradar.data.Marker
+import io.github.stephanullmann.wradar.data.MarkerStore
 import io.github.stephanullmann.wradar.data.NewestMeasurement
 import io.github.stephanullmann.wradar.data.Position
 import io.github.stephanullmann.wradar.data.RadarArrival
 import io.github.stephanullmann.wradar.data.RadarCache
 import io.github.stephanullmann.wradar.data.RadarFrame
+import io.github.stephanullmann.wradar.data.normalizeMarkerName
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -25,8 +28,10 @@ import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import java.io.IOException
 import java.time.Duration
 import java.time.Instant
+import java.util.UUID
 
 /** Der Ausschnitt, den die Karte zeigen soll. */
 sealed interface Viewport {
@@ -62,6 +67,7 @@ class MapViewModel(
     loadNewest: suspend (now: Instant, known: Instant?) -> NewestMeasurement,
     loadImage: suspend (RadarFrame) -> ByteArray,
     radarCache: RadarCache,
+    private val markerStore: MarkerStore,
     private val installMap: suspend () -> Boolean,
     private val recheckTiles: suspend () -> Unit,
     /** Zeit seit dem Start des Geräts. Anders als die Uhrzeit lässt sie sich nicht verstellen. */
@@ -73,6 +79,9 @@ class MapViewModel(
     private val mutableRadar = MutableStateFlow(RadarState())
     val radar: StateFlow<RadarState> = mutableRadar.asStateFlow()
 
+    private val mutableMarkers = MutableStateFlow(MarkerState())
+    val markers: StateFlow<MarkerState> = mutableMarkers.asStateFlow()
+
     private val loader = RadarLoader(mutableRadar, loadNewest, loadImage, radarCache, elapsedMillis)
     private var lastPosition: Position? = null
     private var mapInstalled = false
@@ -82,6 +91,14 @@ class MapViewModel(
         viewModelScope.launch {
             mapInstalled = withTimeoutOrNull(MAX_INSTALL_MS) { installMap() } ?: false
             mutableUiState.update { it.copy(mapReady = true) }
+        }
+        viewModelScope.launch {
+            try {
+                val stored = markerStore.read()
+                mutableMarkers.update { it.copy(markers = stored) }
+            } catch (_: IOException) {
+                mutableMarkers.update { it.copy(unreadable = true) }
+            }
         }
     }
 
@@ -185,6 +202,58 @@ class MapViewModel(
 
     /** Mit eingespieltem Paket bleibt die gröbere Karte stehen, ohne bliebe die Fläche ohne Erklärung leer. */
     fun onTileFailed() = mutableUiState.update { it.copy(mapFailed = it.online && !mapInstalled) }
+
+    fun onMapLongPressed(position: Position) = showDialog(MarkerDialog.New(position))
+
+    /** Ohne [id] ging der Tipp auf eine freie Stelle. */
+    fun onMapTapped(id: String?) = mutableMarkers.update { it.copy(selectedId = id) }
+
+    fun onRename(marker: Marker) = showDialog(MarkerDialog.Rename(marker))
+
+    fun onDelete(marker: Marker) = showDialog(MarkerDialog.Delete(marker))
+
+    fun onDialogDismissed() = showDialog(null)
+
+    /** Setzt eine neue Markierung oder benennt die vorhandene um, je nach Dialog. */
+    fun onNameConfirmed(input: String) {
+        // Eingefügter Text kann Zeilenumbrüche enthalten.
+        val name = normalizeMarkerName(input)
+        if (name.isEmpty()) return
+        when (val dialog = markers.value.dialog) {
+            is MarkerDialog.New -> {
+                val marker = Marker(UUID.randomUUID().toString(), name, dialog.position)
+                changeMarkers { it + marker }
+            }
+
+            is MarkerDialog.Rename -> {
+                changeMarkers { all -> all.map { if (it.id == dialog.marker.id) it.copy(name = name) else it } }
+            }
+
+            else -> return
+        }
+    }
+
+    fun onDeleteConfirmed() {
+        val dialog = markers.value.dialog as? MarkerDialog.Delete ?: return
+        changeMarkers { all -> all.filter { it.id != dialog.marker.id } }
+    }
+
+    fun onSaveFailureShown() = mutableMarkers.update { it.copy(saveFailed = false) }
+
+    /** Zeigt eine Änderung erst, wenn sie gespeichert ist. */
+    private fun changeMarkers(change: (List<Marker>) -> List<Marker>) {
+        showDialog(null)
+        viewModelScope.launch {
+            try {
+                val saved = markerStore.change(change)
+                mutableMarkers.update { it.copy(markers = saved, unreadable = false) }
+            } catch (_: IOException) {
+                mutableMarkers.update { it.copy(saveFailed = true) }
+            }
+        }
+    }
+
+    private fun showDialog(dialog: MarkerDialog?) = mutableMarkers.update { it.copy(dialog = dialog) }
 
     private fun showViewport(viewport: Viewport) = mutableUiState.update { it.copy(viewport = viewport) }
 

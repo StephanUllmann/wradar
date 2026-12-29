@@ -2,12 +2,14 @@
 
 Regenradar für Android: Radarbilder des Deutschen Wetterdienstes auf einer freien Karte.
 
-wradar entsteht in vier Schritten:
+wradar entsteht in sechs Schritten:
 
 1. Karte rund um den eigenen Standort, 100 km breit (fertig)
 2. Aktuelles Regenradar über der Karte (fertig)
 3. Zeitregler mit Vorhersage, Animation und Radar-Cache (fertig)
 4. Mitgelieferte Karte von Deutschland, auch ohne Netz (fertig)
+5. Eigene Markierungen auf der Karte (fertig)
+6. Aktuelles Wetter zur ausgewählten Markierung
 
 Farben, Schrift, Formen und Icon beschreibt [DESIGN.md](DESIGN.md).
 
@@ -22,6 +24,12 @@ Gradle muss nicht installiert sein, das erledigt `./gradlew`. Der Build muss abe
 ```sh
 export ANDROID_HOME="$HOME/Android/Sdk"
 ```
+
+## Eigene Markierungen
+
+Langes Drücken auf die Karte setzt eine Markierung mit Namen. Ein Tipp darauf wählt sie aus, dann lässt sie sich oben rechts umbenennen oder löschen.
+
+Die Markierungen liegen nur auf dem Gerät, in der Datei `markers.txt` im privaten Speicher der App. Sie werden nirgendwohin gesendet und stehen in keinem Protokoll. Ein Backup in der Cloud gibt es nicht: Mit der App verschwinden auch die Markierungen. Lässt sich die Datei nicht lesen, sagt die App das und benennt sie vor dem nächsten Speichern um, statt sie zu überschreiben.
 
 ## Mitgelieferte Karte
 

@@ -47,6 +47,8 @@ class ThemeTest {
             assertContrast(3f, colors.primaryContainer, colors.background, "$mode, Standort-Knopf auf der Karte")
             assertContrast(3f, colors.outline, colors.surface, "$mode, Balken einer Messung")
             assertContrast(3f, colors.secondary, colors.surface, "$mode, Balken einer Vorhersage")
+            assertContrast(3f, colors.primary, colors.surface, "$mode, ausgewählte Markierung und ihr Rand")
+            assertContrast(3f, colors.onSurface, colors.background, "$mode, Rand einer Markierung auf der Karte")
             assertContrast(3f, colors.tertiary, colors.surface, "$mode, Unterstreichung")
             assertContrast(3f, colors.error, colors.errorContainer, "$mode, Warnsymbol und Rand einer Meldung")
         }
