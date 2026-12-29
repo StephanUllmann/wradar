@@ -23,6 +23,7 @@ import sys
 import tarfile
 import urllib.request
 import zlib
+from datetime import date
 from pathlib import Path
 
 PMTILES = "github.com/protomaps/go-pmtiles@v1.31.2"
@@ -51,10 +52,12 @@ VECTOR_ZOOM, LANDSCAPE_VECTOR_ZOOM, SHADING_ZOOM = 8, 4, 6
 EXTRA_GLYPH_RANGES = (7680,)
 
 SHADING_URL = "https://tiles.openfreemap.org/natural_earth/ne2sr/{z}/{x}/{y}.png"
-# MapLibre fragt eine Kachel erst nach ihrem Ablauf beim Server nach. Beim Einspielen gewinnt die jüngere Kachel, das
-# Paket soll also jede ersetzen, die schon im Kartenspeicher liegt. An diesem Datum erkennt PackageRequest.kt die
-# Kacheln des Pakets.
-YEAR_2100 = 4102444800
+# MapLibre fragt eine Kachel erst nach ihrem Ablauf beim Server nach. Beim Einspielen gewinnt die Kachel mit dem jüngeren
+# Änderungsdatum. Ein Paket soll jede Kachel aus dem Netz ersetzen und auch die eines älteren Pakets, denn die Adresse der
+# Geländeschattierung bleibt gleich. Deshalb trägt das erste Paket den 1. Januar 2100 und jedes weitere ein um so viele
+# Tage späteres Datum, wie seine Kartendaten jünger sind. PackageRequest.kt erkennt Pakete am Jahr ab 2100.
+FIRST_VERSION = date(2026, 12, 27)
+FIRST_MODIFIED = 4102444800
 
 # Auszug aus offline_schema.sql von MapLibre Android 13.8.1. Die Version im Paket muss zu der von MapLibre passen.
 SCHEMA_VERSION = 6
@@ -81,6 +84,8 @@ CREATE TABLE region_tiles (
 def main(version, work):
     if not re.fullmatch(r"\d{8}_\d{6}_pt", version):
         sys.exit(f"„{version}“ ist kein Stand von OpenFreeMap, erwartet wird etwas wie 20261227_080001_pt.")
+    if date.fromisoformat(version[:8]) < FIRST_VERSION:
+        sys.exit(f"Das Paket muss mindestens vom {FIRST_VERSION} sein, sonst erkennt die App seine Kacheln nicht.")
     name = "karte-" + version[:8]
     tiles_url = f"https://tiles.openfreemap.org/planet/{version}/{{z}}/{{x}}/{{y}}.pbf"
     archives = {path: fetch_archive(path, digest, work) for path, digest in ARCHIVES.items()}
@@ -104,15 +109,20 @@ def main(version, work):
 
 def fetch_archive(path, digest, work):
     file = work / path.replace("/", "-")
-    if not file.exists():
-        partial = file.with_suffix(".part")
-        with urllib.request.urlopen(ASSETS_URL + path) as response, partial.open("wb") as target:
-            shutil.copyfileobj(response, target)
-        partial.rename(file)
+    if file.exists():
+        check_archive(file, digest)
+        return file
+    partial = file.with_suffix(".part")
+    with urllib.request.urlopen(ASSETS_URL + path, timeout=30) as response, partial.open("wb") as target:
+        shutil.copyfileobj(response, target)
+    check_archive(partial, digest)
+    return partial.rename(file)
+
+
+def check_archive(file, digest):
     with file.open("rb") as content:
         if hashlib.file_digest(content, "sha256").hexdigest() != digest:
             sys.exit(f"{file} hat nicht die erwartete Prüfsumme, siehe ARCHIVES.")
-    return file
 
 
 def read_vector_tiles(version, work):
@@ -201,6 +211,7 @@ def write_package(file, name, sources):
         "pixel_ratio": 1.0,
         "style_url": "asset://map/style.json",
     }
+    modified = FIRST_MODIFIED + (date.fromisoformat(name[-8:]) - FIRST_VERSION).days * 86_400
     database = sqlite3.connect(file)
     database.executescript(SCHEMA)
     # An dieser Beschreibung erkennt die App, welches Paket eingespielt ist.
@@ -212,7 +223,7 @@ def write_package(file, name, sources):
             tile = database.execute(
                 "INSERT INTO tiles (url_template, pixel_ratio, z, x, y, expires, modified, data, compressed, accessed)"
                 " VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?, 0)",
-                (url, z, x, y, YEAR_2100, YEAR_2100, packed if compressed else data, compressed),
+                (url, z, x, y, modified, modified, packed if compressed else data, compressed),
             )
             database.execute("INSERT INTO region_tiles VALUES (1, ?)", (tile.lastrowid,))
     database.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")

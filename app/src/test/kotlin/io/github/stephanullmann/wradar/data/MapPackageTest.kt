@@ -27,30 +27,46 @@ class MapPackageTest {
 
     private val temporaryFile by lazy { File(folder.root, "map-package.db") }
     private val lastRecheckFile by lazy { File(folder.root, "last-tile-recheck") }
+    private val cleanUpFile by lazy { File(folder.root, "map-clean-up") }
 
     /** Ein Speicher, der sich wie der von MapLibre merkt, was in ihm liegt. */
     private inner class FakeStorage : MapStorage {
         val content = mutableSetOf<String>()
+
+        /** Kacheln ohne Paket. MapLibre behält auch die eines entfernten Pakets, bis jemand sie löscht. */
+        val loose = mutableSetOf<String>()
         val calls = mutableListOf<String>()
         var failure: IOException? = null
         var beforeImport: suspend () -> Unit = {}
 
+        /** Läuft vor und nach jedem Schritt. */
+        var between: () -> Unit = {}
+
         override suspend fun packages() = content.toSet()
 
-        override suspend fun import(file: File) {
-            beforeImport()
-            failure?.let { throw it }
-            calls += "import"
-            content += file.readText()
-        }
+        override suspend fun import(file: File) =
+            step("import") {
+                beforeImport()
+                failure?.let { throw it }
+                content += file.readText()
+            }
 
-        override suspend fun remove(name: String) {
-            calls += "remove $name"
-            content -= name
-        }
+        override suspend fun remove(name: String) =
+            step("remove $name") {
+                content -= name
+                loose += name
+            }
 
-        override suspend fun clearCache() {
-            calls += "clear"
+        override suspend fun clearCache() = step("clear") { loose.clear() }
+
+        private suspend fun step(
+            call: String,
+            action: suspend () -> Unit,
+        ) {
+            between()
+            action()
+            calls += call
+            between()
         }
 
         override suspend fun recheckCache() {
@@ -64,7 +80,7 @@ class MapPackageTest {
     private fun mapPackage(
         name: String = "karte-1",
         open: () -> InputStream = { ByteArrayInputStream(name.toByteArray()) },
-    ) = MapPackage(name, open, storage, temporaryFile, lastRecheckFile, UnconfinedTestDispatcher(), { now })
+    ) = MapPackage(name, open, storage, temporaryFile, lastRecheckFile, cleanUpFile, UnconfinedTestDispatcher(), { now })
 
     @Test
     fun `installs the package once and leaves no copy behind`() =
@@ -82,7 +98,73 @@ class MapPackageTest {
             mapPackage("karte-1").install()
             assertTrue(mapPackage("karte-2").install())
             assertEquals(setOf("karte-2"), storage.content)
-            assertEquals(listOf("import", "remove karte-1", "clear", "import"), storage.calls)
+            assertEquals(listOf("import", "import", "remove karte-1", "clear"), storage.calls)
+            mapPackage("karte-2").install()
+            assertEquals("Aufgeräumt wird nur einmal", 4, storage.calls.size)
+        }
+
+    /** Ersetzt ein Paket und bricht an der [stop]-ten Stelle mit [problem] ab. Liefert null, wenn es keine solche gibt. */
+    private suspend fun replaceUntil(
+        stop: Int,
+        problem: Throwable,
+    ): Boolean? {
+        storage.content.clear()
+        storage.loose.clear()
+        mapPackage("karte-1").install()
+        storage.loose += "aus dem Netz"
+        var places = 0
+        storage.between = { if (places++ == stop) throw problem }
+        val installed =
+            try {
+                mapPackage("karte-2").install()
+            } catch (_: Killed) {
+                false
+            }
+        storage.between = {}
+        return installed.takeIf { places > stop }
+    }
+
+    private class Killed : Error()
+
+    @Test
+    fun `a replacement survives being killed between any two steps`() =
+        runTest {
+            var stop = 0
+            while (replaceUntil(stop, Killed()) != null) {
+                assertTrue("Stelle $stop", storage.content.isNotEmpty())
+                assertTrue(mapPackage("karte-2").install())
+                assertEquals("Stelle $stop", setOf("karte-2"), storage.content)
+                assertEquals("Stelle $stop", emptySet<String>(), storage.loose)
+                assertFalse(cleanUpFile.exists())
+                stop++
+            }
+            assertEquals("Vor und nach Einspielen, Entfernen und Leeren", 6, stop)
+        }
+
+    @Test
+    fun `a replacement survives a failure of any step`() =
+        runTest {
+            var stop = 0
+            while (true) {
+                val installed = replaceUntil(stop, IOException("Speicher voll")) ?: break
+                assertEquals("Ab dem Aufräumen gilt das neue Paket als eingespielt", stop > 1, installed)
+                assertTrue("Stelle $stop", storage.content.isNotEmpty())
+                assertTrue(mapPackage("karte-2").install())
+                assertEquals("Stelle $stop", setOf("karte-2"), storage.content)
+                assertEquals("Stelle $stop", emptySet<String>(), storage.loose)
+                stop++
+            }
+            assertEquals(6, stop)
+        }
+
+    @Test
+    fun `the old package and its tiles stay when the new one cannot be copied`() =
+        runTest {
+            mapPackage("karte-1").install()
+            storage.loose += "aus dem Netz"
+            assertFalse(mapPackage("karte-2", open = { throw IOException("Speicher voll") }).install())
+            assertEquals(setOf("karte-1"), storage.content)
+            assertEquals(setOf("aus dem Netz"), storage.loose)
         }
 
     @Test
@@ -164,6 +246,21 @@ class MapPackageTest {
             mapPackage().recheckTilesIfDue()
             now = right
             repeat(2) { mapPackage().recheckTilesIfDue() }
+            assertEquals(listOf("recheck"), storage.calls)
+        }
+
+    @Test
+    fun `a clock set back a little does not start a recheck`() =
+        runTest {
+            val start = now
+            mapPackage().recheckTilesIfDue()
+            now -= Duration.ofMillis(1)
+            mapPackage().recheckTilesIfDue()
+            now -= Duration.ofHours(2)
+            mapPackage().recheckTilesIfDue()
+            assertEquals(emptyList<String>(), storage.calls)
+            now = start + Duration.ofDays(30)
+            mapPackage().recheckTilesIfDue()
             assertEquals(listOf("recheck"), storage.calls)
         }
 

@@ -33,7 +33,7 @@ Die Kartendatei (38,5 MB) liegt nicht in Git, sondern an einem [GitHub-Release](
 
 ```sh
 python3 -I tools/build_map_package.py 20261227_080001_pt /tmp/wradar-karte
-gh release create karte-20261227 /tmp/wradar-karte/karte-20261227.db --latest=false --title "Karte vom 27.12.2026" --notes-file notizen.md
+gh release create karte-20261227 /tmp/wradar-karte/karte-20261227.db --prerelease --title "Karte vom 27.12.2026" --notes-file notizen.md
 ```
 
 In die Notizen gehören die Quellen und Lizenzen aus der Tabelle unten. Zuletzt die geänderten Dateien im Repo committen. Ältere Releases bleiben stehen, sonst lassen sich ältere Stände der App nicht mehr bauen.

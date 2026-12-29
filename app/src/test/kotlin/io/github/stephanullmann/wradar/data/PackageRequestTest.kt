@@ -61,10 +61,10 @@ class PackageRequestTest {
         modified: String = "",
     ) = PackageRequest(network).executeRequest(responder, 1, "tile", "", etag, modified, false)
 
-    /** So schreibt MapLibre das Datum, das `tools/build_map_package.py` in die Kacheln einträgt. */
+    /** So schreibt MapLibre das Datum, das `tools/build_map_package.py` in die Kacheln des ersten Pakets einträgt. */
     private val packageDate by lazy {
         val script = File("../tools/build_map_package.py").readText()
-        val seconds = Regex("YEAR_2100 = (\\d+)").find(script)!!.groupValues[1].toLong()
+        val seconds = Regex("FIRST_MODIFIED = (\\d+)").find(script)!!.groupValues[1].toLong()
         DateTimeFormatter
             .ofPattern("EEE, dd MMM yyyy HH:mm:ss 'GMT'", Locale.US)
             .withZone(ZoneOffset.UTC)
@@ -76,6 +76,14 @@ class PackageRequestTest {
         request(modified = packageDate)
         assertEquals(emptyList<String>(), requested)
         assertEquals(listOf("304 max-age=2000000000"), answers)
+    }
+
+    @Test
+    fun `a tile of a newer package carries a later date and is confirmed too`() {
+        request(modified = "Wed, 06 Jan 2100 00:00:00 GMT")
+        request(modified = "Tue, 01 Mar 2101 00:00:00 GMT")
+        assertEquals(emptyList<String>(), requested)
+        assertEquals(2, answers.size)
     }
 
     @Test

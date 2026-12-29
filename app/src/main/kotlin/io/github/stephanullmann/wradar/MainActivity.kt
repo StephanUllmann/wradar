@@ -28,6 +28,7 @@ class MainActivity : ComponentActivity() {
             initializer {
                 // Das ViewModel überlebt die Activity, darf sie also nicht festhalten.
                 val radarRepository = RadarRepository()
+                val network = NetworkRepository(applicationContext)
                 val mapPackage =
                     MapPackage(
                         name = BuildConfig.MAP_PACKAGE,
@@ -35,10 +36,12 @@ class MainActivity : ComponentActivity() {
                         storage = MapLibreStorage(applicationContext),
                         temporaryFile = File(cacheDir, "map-package.db"),
                         lastRecheckFile = File(filesDir, "last-tile-recheck"),
+                        cleanUpFile = File(filesDir, "map-clean-up"),
                     )
                 MapViewModel(
                     positions = LocationRepository(applicationContext).positions(),
-                    connection = NetworkRepository(applicationContext).connection,
+                    connection = network.connection,
+                    internetValidated = network.validated,
                     loadNewest = radarRepository::newestMeasurement,
                     loadImage = radarRepository::image,
                     radarCache =

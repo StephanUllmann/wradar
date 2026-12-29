@@ -58,6 +58,7 @@ data class MapUiState(
 class MapViewModel(
     private val positions: Flow<Position>,
     private val connection: Flow<Connection>,
+    private val internetValidated: Flow<Boolean>,
     loadNewest: suspend (now: Instant, known: Instant?) -> NewestMeasurement,
     loadImage: suspend (RadarFrame) -> ByteArray,
     radarCache: RadarCache,
@@ -101,8 +102,8 @@ class MapViewModel(
             launch { connection.collect { value -> mutableUiState.update { it.copy(online = value != Connection.NONE) } } }
             launch { radarUpdates.collect {} }
             launch {
-                // Ohne Netz ließe sich nichts prüfen, und die gespeicherten Kacheln wären trotzdem gesperrt.
-                connection.first { it != Connection.NONE }
+                // Ohne Internet ließe sich nichts prüfen, und die gespeicherten Kacheln wären trotzdem gesperrt.
+                internetValidated.first { it }
                 recheckTiles()
             }
             launch { radar.map { it.arrival }.distinctUntilChanged().collectLatest(::keepTime) }

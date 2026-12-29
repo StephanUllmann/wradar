@@ -47,6 +47,7 @@ class MapViewModelTest {
 
     /** Nach Volumen abgerechnet, damit hier nur die neueste Messung lädt. Die übrigen Bilder prüft [RadarLoaderTest]. */
     private val connection = MutableStateFlow(Connection.METERED)
+    private val internetValidated = MutableStateFlow(false)
 
     /** Alle Wartezeiten laufen in Testzeit, siehe [advanceTimeBy]. */
     private val dispatcher = UnconfinedTestDispatcher().also { Dispatchers.setMain(it) }
@@ -80,6 +81,7 @@ class MapViewModelTest {
     ) = MapViewModel(
         positions,
         connection,
+        internetValidated,
         loadNewest = { _, _ -> loadNewest() },
         loadImage = {
             assertEquals("Nur die neueste Messung", radar.position, it)
@@ -232,13 +234,12 @@ class MapViewModelTest {
         }
 
     @Test
-    fun `old tiles are rechecked when the app becomes visible with a connection`() =
+    fun `old tiles are rechecked only when the internet is really reachable`() =
         runTest(dispatcher) {
-            connection.value = Connection.NONE
-            assertEquals(0, rechecks)
             val visible = launch { viewModel.observeDevice() }
-            assertEquals("Ohne Netz bleiben die Kacheln nutzbar", 0, rechecks)
-            connection.value = Connection.METERED
+            assertEquals("Ein WLAN mit Anmeldeseite genügt nicht", 0, rechecks)
+            assertEquals("Das Radar wartet darauf nicht", 1, loads.size)
+            internetValidated.value = true
             assertEquals(1, rechecks)
             visible.cancel()
             launch { viewModel.observeDevice() }.cancel()

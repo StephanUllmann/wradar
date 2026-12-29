@@ -72,6 +72,7 @@ class RadarLoaderTest {
         MapViewModel(
             positions = emptyFlow(),
             connection = connection,
+            internetValidated = MutableStateFlow(true),
             loadNewest = { _, known ->
                 val run = newestRun
                 val png = if (run == known) null else request(RadarFrame(run, run))
