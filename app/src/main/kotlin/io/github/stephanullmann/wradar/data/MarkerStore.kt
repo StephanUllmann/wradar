@@ -68,7 +68,10 @@ class MarkerStore(
             // Streng gelesen: Sonst würden aus kaputten Bytes Ersatzzeichen, und das nächste Speichern behielte sie.
             val lines = Files.readAllBytes(file.toPath()).decodeToString(throwOnInvalidSequence = true).split("\n")
             require(lines.last() == END)
-            lines.dropLast(1).map(::parse)
+            val markers = lines.dropLast(1).map(::parse)
+            // Mit derselben Kennung würden beim Löschen einer Markierung gleich mehrere verschwinden.
+            require(markers.distinctBy { it.id }.size == markers.size)
+            markers
         } catch (_: NoSuchFileException) {
             emptyList()
         } catch (_: RuntimeException) {
@@ -78,6 +81,7 @@ class MarkerStore(
 
     private fun parse(line: String): Marker {
         val (id, latitude, longitude, name) = line.split("\t", limit = 4)
+        require(id.isNotBlank() && name.isNotBlank())
         val position = Position(latitude.toDouble(), longitude.toDouble())
         // Mit einer unmöglichen Position stürzte die Karte ab, und zwar bei jedem Start.
         require(position.latitude in -90.0..90.0 && position.longitude in -180.0..180.0)
@@ -92,7 +96,7 @@ class MarkerStore(
         val lines = markers.map { with(it) { "$id\t${position.latitude}\t${position.longitude}\t$name" } } + END
         val unfinished = File("${file.path}.tmp")
         FileOutputStream(unfinished).use {
-            it.write(lines.joinToString("\n").toByteArray())
+            it.write(lines.joinToString("\n").encodeToByteArray(throwOnInvalidSequence = true))
             // Sonst könnte nach einem Stromausfall unter dem richtigen Namen eine leere Datei liegen.
             it.fd.sync()
         }

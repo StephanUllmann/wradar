@@ -47,6 +47,14 @@ class MarkerStoreTest {
         }
 
     @Test
+    fun `a broken surrogate pair is not silently replaced`() =
+        runTest {
+            store.change { listOf(home) }
+            assertFails { store.change { it + garden.copy(name = "Garten \uD83C") } }
+            assertEquals(listOf(home), store.read())
+        }
+
+    @Test
     fun `a change starts from what is in the file`() =
         runTest {
             MarkerStore(file).change { it + home }
@@ -75,6 +83,9 @@ class MarkerStoreTest {
             val damaged =
                 (0..<intact.size).map { intact.copyOf(it) } +
                     listOf(
+                        text.replace("\n2\t", "\n1\t"),
+                        text.removePrefix("1"),
+                        text.replace("Zuhause", "  "),
                         text.replace("52.52", "NaN"),
                         text.replace("52.52", "95.0"),
                         text.replace("13.405", "Infinity"),
