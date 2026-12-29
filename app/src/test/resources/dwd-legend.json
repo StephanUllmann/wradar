@@ -1,0 +1,103 @@
+{"Legend": [{
+  "layerName": "Niederschlagsradar",
+  "title": "dwd:Niederschlagsradar",
+  "rules": [  {
+    "name": "Rule 0",
+    "title": "Niederschlag in mm/h",
+    "symbolizers": [{"Raster":     {
+      "colormap":       {
+        "entries":         [
+                    {
+            "label": "Keine Daten",
+            "quantity": "-10",
+            "color": "#7D7D7D",
+            "opacity": "0.3"
+          },
+                    {
+            "label": "mm/h",
+            "quantity": "0.008",
+            "color": "#FFFFFF",
+            "opacity": "0.0"
+          },
+                    {
+            "label": "[0.1 - 0.2)",
+            "quantity": "0.017",
+            "color": "#33FFFF"
+          },
+                    {
+            "label": "[0.2 - 0.4)",
+            "quantity": "0.033",
+            "color": "#1ACC9A"
+          },
+                    {
+            "label": "[0.4 - 1.0)",
+            "quantity": "0.083",
+            "color": "#019934"
+          },
+                    {
+            "label": "[1.0 - 2.0)",
+            "quantity": "0.167",
+            "color": "#4DB31B"
+          },
+                    {
+            "label": "[2.0 - 3.0)",
+            "quantity": "0.25",
+            "color": "#99CC01"
+          },
+                    {
+            "label": "[3.0 - 5.0)",
+            "quantity": "0.417",
+            "color": "#CCE601"
+          },
+                    {
+            "label": "[5.0 - 7.5)",
+            "quantity": "0.625",
+            "color": "#FFFF01"
+          },
+                    {
+            "label": "[7.5 - 10)",
+            "quantity": "0.833",
+            "color": "#FFC401"
+          },
+                    {
+            "label": "[10 - 15)",
+            "quantity": "1.25",
+            "color": "#FF8901"
+          },
+                    {
+            "label": "[15 - 30)",
+            "quantity": "2.5",
+            "color": "#FF4501"
+          },
+                    {
+            "label": "[30 - 45)",
+            "quantity": "3.75",
+            "color": "#FE0000"
+          },
+                    {
+            "label": "[45 - 75)",
+            "quantity": "6.25",
+            "color": "#E5004C"
+          },
+                    {
+            "label": "[75 - 100)",
+            "quantity": "8.333",
+            "color": "#CC0098"
+          },
+                    {
+            "label": "[100 - 150)",
+            "quantity": "12.5",
+            "color": "#6600CB"
+          },
+                    {
+            "label": ">= 150",
+            "quantity": "25.0",
+            "color": "#0000FE"
+          }
+        ],
+        "type": "intervals"
+      },
+      "opacity": "1.0"
+    }}]
+  }]
+}]}

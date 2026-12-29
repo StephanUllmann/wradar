@@ -1,6 +1,7 @@
 package io.github.stephanullmann.wradar.ui
 
-import android.graphics.BitmapFactory
+import android.graphics.Bitmap
+import android.graphics.ImageDecoder
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -18,7 +19,6 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
 import io.github.stephanullmann.wradar.R
 import io.github.stephanullmann.wradar.data.Position
-import io.github.stephanullmann.wradar.data.RadarImage
 import io.github.stephanullmann.wradar.state.MapViewModel
 import io.github.stephanullmann.wradar.state.Viewport
 import kotlinx.coroutines.Dispatchers
@@ -35,6 +35,8 @@ import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.offline.OfflineManager
+import java.io.IOException
+import java.nio.ByteBuffer
 
 private const val STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
 private const val MAP_CACHE_BYTES = 200L * 1024 * 1024
@@ -45,8 +47,8 @@ private val GERMANY = LatLngBounds.from(latNorth = 55.1, lonEast = 15.1, latSout
 @Composable
 fun EmbeddedMap(
     viewport: Viewport,
-    radar: RadarImage?,
     viewModel: MapViewModel,
+    onRadarShown: (ShownRadar?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val mapView = rememberMapView()
@@ -77,12 +79,22 @@ fun EmbeddedMap(
         }
     }
 
-    LaunchedEffect(style, radar) {
+    LaunchedEffect(style) {
         val currentStyle = style ?: return@LaunchedEffect
-        val bitmap =
-            radar?.png?.let { withContext(Dispatchers.Default) { BitmapFactory.decodeByteArray(it, 0, it.size) } }
-        currentStyle.showRadar(bitmap)
-        if (radar != null && bitmap == null) viewModel.onRadarUnreadable()
+        viewModel.radar.showPositions(
+            read = { frame ->
+                val png = viewModel.radarPng(frame)
+                val bitmap = png?.let { decode(it) }
+                if (png != null && bitmap == null) viewModel.onRadarUnreadable(frame)
+                bitmap
+            },
+            show = { frame, bitmap ->
+                currentStyle.showRadar(bitmap)
+                // MapLibre hat jetzt eine eigene Kopie. Ohne recycle() lägen bald viele Bilder zu je 5,6 MB herum.
+                bitmap?.recycle()
+                onRadarShown(frame?.let { ShownRadar(it, hasImage = bitmap != null) })
+            },
+        )
     }
 
     LaunchedEffect(map, size, viewport) {
@@ -119,6 +131,19 @@ fun EmbeddedMap(
         }
     }
 }
+
+/** Liefert null, wenn die Datei beschädigt oder unvollständig ist. */
+private suspend fun decode(png: ByteArray): Bitmap? =
+    withContext(Dispatchers.Default) {
+        try {
+            ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(png))) { decoder, _, _ ->
+                // An die Bildpunkte im Speicher der Grafikkarte käme MapLibre nicht heran.
+                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            }
+        } catch (_: IOException) {
+            null
+        }
+    }
 
 /** Eine MapView kennt den Lebenszyklus der Activity nicht von selbst, sie muss jeden Wechsel gesagt bekommen. */
 @Composable

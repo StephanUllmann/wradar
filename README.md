@@ -6,7 +6,7 @@ wradar entsteht in vier Schritten:
 
 1. Karte rund um den eigenen Standort, 100 km breit (fertig)
 2. Aktuelles Regenradar über der Karte (fertig)
-3. Zeitregler mit Vorhersage, Animation und Radar-Cache
+3. Zeitregler mit Vorhersage, Animation und Radar-Cache (fertig)
 4. Mitgelieferte Karte
 
 ## Voraussetzungen

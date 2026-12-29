@@ -13,26 +13,30 @@ import java.net.HttpURLConnection
 import java.net.SocketTimeoutException
 import java.net.URI
 import java.net.URL
-import java.time.Duration
 import java.time.Instant
 
 /**
- * Ein Messbild für ganz Deutschland als PNG in der Projektion der Karte. [time] ist der Zeitpunkt der Messung,
- * [age] ihr Alter bei der Ankunft nach der Uhr des DWD.
+ * Die neueste Messung für ganz Deutschland als PNG in der Projektion der Karte. [run] ist ihr Zeitpunkt, [serverTime]
+ * die Uhrzeit des DWD bei der Ankunft. Ohne [png] ist es immer noch die Messung, die der Aufrufer schon kennt.
  */
-class RadarImage(
-    val time: Instant,
-    val age: Duration,
-    val png: ByteArray,
+class NewestMeasurement(
+    val run: Instant,
+    val serverTime: Instant,
+    val png: ByteArray?,
 )
 
 /**
  * Der DWD hat geantwortet, aber ohne brauchbares Bild. Eine [SocketTimeoutException] heißt: verbunden, aber der Server
  * ist zu langsam. Jede andere IOException heißt: keine Antwort.
  */
-class RadarUnavailableException(
+open class RadarUnavailableException(
     message: String,
 ) : IOException(message)
+
+/** Nur dieses eine Bild fehlt beim DWD, sonst antwortet er normal. */
+class RadarImageMissingException(
+    frame: RadarFrame,
+) : RadarUnavailableException("Kein Bild für $frame")
 
 /**
  * Die Grenzen des Radarbilds in EPSG:3857, also in Metern der Mercator-Projektion. Sie sind fest, damit der DWD
@@ -46,45 +50,69 @@ object RadarBounds {
 }
 
 class RadarRepository(
+    private val nanoTime: () -> Long = System::nanoTime,
     private val open: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
 ) {
     /**
      * Lädt die neueste Messung. Ein Lauf erscheint erst einige Minuten nach seinem Zeitpunkt, deshalb geht die Suche
      * vom jüngsten Zeitpunkt aus in Schritten zurück. Den jüngsten Zeitpunkt bestimmt die Uhr des DWD: Geht die des
      * Geräts nach, bekäme die App sonst ohne jede Warnung ein altes Bild. [deviceTime] ist nur die erste Vermutung.
+     * Kommt die Suche bei [known] an, gibt es nichts Neueres, und diese Messung wird kein zweites Mal geladen.
      */
-    suspend fun newestMeasurement(deviceTime: Instant = Instant.now()): RadarImage {
+    suspend fun newestMeasurement(
+        deviceTime: Instant,
+        known: Instant? = null,
+    ): NewestMeasurement {
         var newest = lastFullStep(deviceTime)
         var time = newest
         repeat(MAX_REQUESTS) {
-            val answer = request(time, newest, deviceTime)
+            val answer = request(RadarFrame(time, run = time), newest, deviceTime)
             val newestAtServer = lastFullStep(answer.serverTime)
             if (newestAtServer != newest) {
                 newest = newestAtServer
                 time = newest
             } else if (answer.png != null) {
-                return RadarImage(time, Duration.between(time, answer.serverTime), answer.png)
+                return NewestMeasurement(time, answer.arrivedAt, answer.png)
             } else {
-                time -= STEP
+                time -= RADAR_STEP
             }
+            if (time == known) return NewestMeasurement(time, answer.arrivedAt, png = null)
         }
         throw RadarUnavailableException("Keine Messung nach $time")
     }
 
-    /** Ohne [png] gibt es zu diesem Zeitpunkt keine Messung, oder es wurde nach dem falschen Zeitpunkt gesucht. */
+    /**
+     * Ist der Zeitpunkt einer Vorhersage erreicht, liefert der DWD an ihrer Stelle ohne jede Warnung die letzte
+     * Messung. Deshalb zählt eine Vorhersage nur, wenn ihr Zeitpunkt bei der Ankunft noch bevorsteht.
+     */
+    suspend fun image(
+        frame: RadarFrame,
+        deviceTime: Instant = Instant.now(),
+    ): ByteArray {
+        val answer = request(frame, newest = null, deviceTime)
+        val replaced = frame.isForecast && frame.time <= answer.arrivedAt
+        return answer.png?.takeUnless { replaced } ?: throw RadarImageMissingException(frame)
+    }
+
+    /**
+     * Ohne [png] gibt es zu diesem Zeitpunkt keine Messung, oder es wurde nach dem falschen Zeitpunkt gesucht.
+     * [serverTime] ist der Beginn der Anfrage auf der Uhr des DWD, [arrivedAt] das Ende der Antwort, denn dazwischen
+     * können viele Sekunden liegen.
+     */
     private class Answer(
         val serverTime: Instant,
+        val arrivedAt: Instant,
         val png: ByteArray?,
     )
 
     private suspend fun request(
-        time: Instant,
-        newest: Instant,
+        frame: RadarFrame,
+        newest: Instant?,
         deviceTime: Instant,
     ): Answer =
         try {
             withContext(Dispatchers.IO) {
-                val connection = open(measurementUrl(time))
+                val connection = open(urlOf(frame))
                 // Lesen blockiert den Thread und bemerkt einen Abbruch nicht, erst das Trennen beendet es.
                 val disconnectAtEnd =
                     launch(start = CoroutineStart.UNDISPATCHED) {
@@ -108,9 +136,10 @@ class RadarRepository(
         }
 
     private fun HttpURLConnection.readAnswer(
-        newest: Instant,
+        newest: Instant?,
         deviceTime: Instant,
     ): Answer {
+        val begin = nanoTime()
         connectTimeout = CONNECT_TIMEOUT_MS
         readTimeout = READ_TIMEOUT_MS
         try {
@@ -125,18 +154,19 @@ class RadarRepository(
 
         // Ohne den Header „Date“ liefert HttpURLConnection 0.
         val serverTime = if (date > 0) Instant.ofEpochMilli(date) else deviceTime
-        if (lastFullStep(serverTime) != newest) return Answer(serverTime, null)
+
+        fun answer(png: ByteArray?) = Answer(serverTime, serverTime.plusNanos(nanoTime() - begin), png)
+        if (newest != null && lastFullStep(serverTime) != newest) return answer(null)
 
         val body = inputStream.use { it.readBytes() }
-        if (contentType?.startsWith("image/png") == true) return Answer(serverTime, body)
+        if (contentType?.startsWith("image/png") == true) return answer(body)
         // Fehler meldet der DWD als XML mit Status 200.
         val error = body.decodeToString()
-        if (UNKNOWN_TIME in error) return Answer(serverTime, null)
+        if (UNKNOWN_TIME in error) return answer(null)
         throw RadarUnavailableException(error)
     }
 
     private companion object {
-        val STEP: Duration = Duration.ofMinutes(5)
         const val MAX_REQUESTS = 6
         const val CONNECT_TIMEOUT_MS = 15_000
 
@@ -144,18 +174,18 @@ class RadarRepository(
         const val READ_TIMEOUT_MS = 45_000
         const val UNKNOWN_TIME = "InvalidDimensionValue"
 
-        fun lastFullStep(time: Instant): Instant = Instant.ofEpochSecond(time.epochSecond / STEP.toSeconds() * STEP.toSeconds())
+        fun lastFullStep(time: Instant): Instant = Instant.ofEpochSecond(time.epochSecond / RADAR_STEP.seconds * RADAR_STEP.seconds)
 
         /**
-         * Eine Messung ist ein Bild, dessen Zeitpunkt gleich dem seines Laufs ist. Ohne beide Angaben liefert der DWD
-         * eine Vorhersage. Die Größe entspricht etwa der Auflösung der Daten von 1 km.
+         * Der Zeitpunkt des Laufs gehört immer dazu. Fehlt er oder ist er ein anderer, liefert der DWD ohne Fehler ein
+         * anderes Bild. Die Größe entspricht etwa der Auflösung der Daten von 1 km, png8 halbiert die Datenmenge.
          */
-        fun measurementUrl(time: Instant): URL =
+        fun urlOf(frame: RadarFrame): URL =
             URI(
                 "https://maps.dwd.de/geoserver/dwd/wms?service=WMS&version=1.3.0&request=GetMap" +
-                    "&layers=dwd:Niederschlagsradar&styles=&format=image/png&transparent=true&crs=EPSG:3857" +
+                    "&layers=dwd:Niederschlagsradar&styles=&format=image/png8&transparent=true&crs=EPSG:3857" +
                     "&bbox=${RadarBounds.WEST},${RadarBounds.SOUTH},${RadarBounds.EAST},${RadarBounds.NORTH}" +
-                    "&width=1200&height=1169&time=$time&dim_reference_time=$time",
+                    "&width=1200&height=1169&time=${frame.time}&dim_reference_time=${frame.run}",
             ).toURL()
     }
 }

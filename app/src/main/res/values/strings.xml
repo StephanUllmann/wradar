@@ -8,8 +8,23 @@
     <string name="map_failed">Die Karte lässt sich gerade nicht laden.</string>
     <string name="radar_failed">Vom Deutschen Wetterdienst kommt gerade kein neues Radarbild.</string>
     <string name="radar_loading">Regenradar wird geladen …</string>
-    <string name="radar_time">Regenradar von %1$s Uhr</string>
-    <string name="radar_outdated">Veraltetes Regenradar vom %1$s Uhr</string>
+    <string name="radar_none">Kein Regenradar</string>
+    <string name="radar_measurement">%1$s Uhr, Messung</string>
+    <string name="radar_forecast">%1$s Uhr, Vorhersage</string>
+    <string name="radar_outdated">Veraltet: %1$s</string>
+    <string name="radar_image_loading">%1$s, wird geladen …</string>
+    <string name="radar_image_missing">%1$s, kein Bild</string>
+    <string name="radar_slider">Zeitpunkt des Regenradars</string>
+    <string name="radar_now">jetzt</string>
+    <string name="play">Animation abspielen</string>
+    <string name="pause">Animation anhalten</string>
+    <string name="legend_unit">mm/h</string>
+    <string name="legend_show">Legende einblenden</string>
+    <string name="legend_hide">Legende ausblenden</string>
+    <string name="legend_title">Niederschlag in mm/h</string>
+    <string name="legend_range">%1$s – %2$s</string>
+    <string name="legend_from">ab %1$s</string>
+    <string name="legend_no_data">Hier misst kein Radar</string>
     <string name="map_description">Karte. Mit zwei Fingern verschieben oder zoomen.</string>
     <string name="map_attribution"><![CDATA[<a href="https://openfreemap.org">OpenFreeMap</a> <a href="https://www.openmaptiles.org/">© OpenMapTiles</a> Daten von <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a><br>Radar: <a href="https://www.dwd.de">Deutscher Wetterdienst</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.de">CC BY 4.0</a>)]]></string>
 </resources>
