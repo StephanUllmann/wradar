@@ -6,10 +6,16 @@ Aufruf im Wurzelordner des Repos, der Arbeitsordner liegt außerhalb:
     python3 -I tools/build_map_package.py 20261227_080001_pt /tmp/wradar-karte
 
 Den Stand der Kartendaten zeigt https://btrfs.openfreemap.com/files.txt. Was danach zu tun ist, steht in der README.
+
+Nach einer Änderung an den Farben genügt es, die beiden Kartenstile neu zu schreiben. Das Kachelpaket bleibt, wie es ist:
+
+    python3 -I tools/build_map_package.py --styles /tmp/wradar-karte
+
 Gebraucht werden Python ab 3.12, Go ab 1.21 (es lädt die passende Fassung selbst nach) und rund 500 MB Platz. Die
 Archive mit Schriften und Geländeschattierung kommen nur beim ersten Mal aus dem Netz.
 """
 
+import copy
 import gzip
 import hashlib
 import json
@@ -50,6 +56,82 @@ PORTRAIT = (5.8, 44.0, 15.1, 57.6)
 VECTOR_ZOOM, LANDSCAPE_VECTOR_ZOOM, SHADING_ZOOM = 8, 4, 6
 # 7680–7935 (Latin Extended Additional): großes ß (ẞ) und vietnamesische Zeichen für feinere Zoomstufen in Deutschland.
 EXTRA_GLYPH_RANGES = (7680,)
+
+# Farben der Karte aus Catppuccin (https://catppuccin.com/palette/), hell aus Latte, dunkel aus Mocha. Siehe DESIGN.md.
+LIGHT = {
+    "background": "#eff1f5",
+    "park": "#dfe8e2",
+    "wood": "#d5e2dc",
+    "grass": "#dde7e0",
+    "residential": "rgba(204,208,218,0.6)",
+    "ice": "#e6e9ef",
+    "sand": "#eceae4",
+    "building": "#dce0e8",
+    "building_3d": "#dce0e8",
+    "water": "#b9cdf0",
+    "highway": "#bcc0cc",
+    "highway_casing": "#9ca0b0",
+    "road": "#ffffff",
+    "road_casing": "#ccd0da",
+    "rail": "#bcc0cc",
+    "boundary": "#8c8fa1",
+    "place": "#4c4f69",
+    "label": "#5c5f77",
+    "halo": "rgba(239,241,245,0.92)",
+    "shield": "#4c4f69",
+    "shading": 0.15,
+    "icon_opacity": 1,
+    "pattern_opacity": 0.4,
+}
+DARK = {
+    "background": "#1e1e2e",
+    "park": "#23282f",
+    "wood": "#252b33",
+    "grass": "#242a32",
+    "residential": "rgba(49,50,68,0.7)",
+    "ice": "#313244",
+    "sand": "#2b2b3a",
+    "building": "#313244",
+    # MapLibre beleuchtet die Dächer, sie erscheinen heller als hier angegeben.
+    "building_3d": "#242532",
+    "water": "#11111b",
+    "highway": "#6c7086",
+    "highway_casing": "#313244",
+    "road": "#45475a",
+    "road_casing": "#28283a",
+    "rail": "#45475a",
+    "boundary": "#7f849c",
+    "place": "#cdd6f4",
+    "label": "#a6adc8",
+    "halo": "rgba(17,17,27,0.92)",
+    "shield": "#11111b",
+    "shading": 0,
+    # Die Symbole sind fertige Bilder auf weißem Grund. Abdunkeln lassen sie sich nur, indem die Karte durchscheint.
+    "icon_opacity": 0.55,
+    "pattern_opacity": 0.08,
+}
+# Welche Farbe eine Ebene bekommt, steht in ihrem Namen. Es gilt der erste Treffer.
+FILL_COLORS = (
+    ("building-3d", "building_3d"),
+    ("water", "water"),
+    ("wood|cemetery", "wood"),
+    ("park", "park"),
+    ("grass|pitch|track", "grass"),
+    ("landuse", "residential"),
+    ("ice", "ice"),
+    ("sand", "sand"),
+    ("", "building"),
+)
+LINE_COLORS = (
+    ("water", "water"),
+    ("boundary", "boundary"),
+    ("park", "park"),
+    ("rail", "rail"),
+    ("(motorway|trunk).*casing", "highway_casing"),
+    ("motorway|trunk", "highway"),
+    ("casing", "road_casing"),
+    ("", "road"),
+)
 
 SHADING_URL = "https://tiles.openfreemap.org/natural_earth/ne2sr/{z}/{x}/{y}.png"
 # MapLibre fragt eine Kachel erst nach ihrem Ablauf beim Server nach. Beim Einspielen gewinnt die Kachel mit dem jüngeren
@@ -96,7 +178,7 @@ def main(version, work):
     package = work / f"{name}.db"
     write_package(package, name, {tiles_url: vector, SHADING_URL: shading})
 
-    write_style(archives["styles/ofm.tar.gz"], tiles_url)
+    write_styles(archives["styles/ofm.tar.gz"], tiles_url)
     write_sprites(archives["sprites/ofm_f384.tar.gz"])
     write_glyphs(archives["fonts/ofm.tar.gz"], vector)
     digest = hashlib.sha256(package.read_bytes()).hexdigest()
@@ -105,6 +187,13 @@ def main(version, work):
         f"name={name}\nurl={RELEASES}/{name}/{name}.db\nsha256={digest}\n"
     )
     print(f"{package}: {len(vector)} + {len(shading)} Kacheln, {package.stat().st_size} Byte, SHA-256 {digest}")
+
+
+def recolor(work):
+    """Schreibt nur die Stile neu, mit der Kacheladresse des vorhandenen Pakets."""
+    path = "styles/ofm.tar.gz"
+    current = json.loads((ASSETS / "style.json").read_text())
+    write_styles(fetch_archive(path, ARCHIVES[path], work), current["sources"]["openmaptiles"]["tiles"][0])
 
 
 def fetch_archive(path, digest, work):
@@ -232,7 +321,7 @@ def write_package(file, name, sources):
     database.close()
 
 
-def write_style(archive, tiles_url):
+def write_styles(archive, tiles_url):
     with tarfile.open(archive) as tar:
         style = json.load(tar.extractfile("ofm/liberty.json"))
     style["sources"] = {
@@ -253,7 +342,48 @@ def write_style(archive, tiles_url):
         # Kartendaten mal im einen, mal im anderen Feld.
         if "name" in json.dumps(label.get("text-field", "")):
             label["text-field"] = ["coalesce", ["get", "name:de"], ["get", "name_de"], ["get", "name"]]
-    (ASSETS / "style.json").write_text(json.dumps(style, ensure_ascii=False, indent=2) + "\n")
+    # Im Paket steht style.json als Adresse des Stils, deshalb behält der helle diesen Namen.
+    for file, colors in (("style.json", LIGHT), ("style-dark.json", DARK)):
+        colored = copy.deepcopy(style)
+        for layer in colored["layers"]:
+            color_layer(layer, colors)
+            if colors is DARK:
+                lighten_dot(layer.get("layout", {}))
+        (ASSETS / file).write_text(json.dumps(colored, ensure_ascii=False, indent=2) + "\n")
+
+
+def color_layer(layer, colors):
+    name, kind = layer["id"], layer["type"]
+    paint = layer.setdefault("paint", {})
+    if kind == "background":
+        paint["background-color"] = colors["background"]
+    elif kind == "raster":
+        paint |= {"raster-opacity": colors["shading"], "raster-saturation": -0.7}
+    elif "fill-pattern" in paint:
+        paint["fill-opacity"] = colors["pattern_opacity"]
+    elif kind in ("fill", "fill-extrusion"):
+        paint[f"{kind}-color"] = colors[first_match(FILL_COLORS, name)]
+        paint.pop("fill-outline-color", None)
+    elif kind == "line":
+        paint["line-color"] = colors[first_match(LINE_COLORS, name)]
+    elif "shield" in name:
+        paint |= {"text-color": colors["shield"], "icon-opacity": colors["icon_opacity"]}
+    else:
+        color = colors["place" if re.search("city|town|country", name) else "label"]
+        paint |= {"text-color": color, "text-halo-color": colors["halo"], "text-halo-width": 1.3, "text-halo-blur": 0.4}
+        if name.startswith("poi_"):
+            paint["icon-opacity"] = colors["icon_opacity"]
+
+
+def lighten_dot(layout):
+    """Der schwarze Punkt an Ortsnamen wäre auf der dunklen Karte nicht zu sehen. dot_11 hat einen hellen Ring."""
+    if "circle_11_black" in layout.get("icon-image", ()):
+        layout["icon-image"] = [value if value != "circle_11_black" else "dot_11" for value in layout["icon-image"]]
+        layout["icon-size"] = round(layout["icon-size"] * 1.5, 2)
+
+
+def first_match(table, name):
+    return next(color for pattern, color in table if re.search(pattern, name))
 
 
 def write_sprites(archive):
@@ -340,4 +470,7 @@ if __name__ == "__main__":
         sys.exit(__doc__)
     folder = Path(sys.argv[2])
     folder.mkdir(parents=True, exist_ok=True)
-    main(sys.argv[1], folder)
+    if sys.argv[1] == "--styles":
+        recolor(folder)
+    else:
+        main(sys.argv[1], folder)
