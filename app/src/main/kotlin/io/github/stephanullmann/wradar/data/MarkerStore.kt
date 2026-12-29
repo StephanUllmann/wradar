@@ -28,7 +28,6 @@ class MarkerStore(
     private val file: File,
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
-    private val access = Mutex()
     private var unreadableAtStart = false
 
     /** Wirft eine IOException, wenn es die Datei gibt, sie sich aber nicht lesen lässt. */
@@ -103,5 +102,8 @@ class MarkerStore(
 
     private companion object {
         const val END = "Ende"
+
+        // Auch zwei gleichzeitig aktive ViewModels schreiben dieselbe Datei und dieselbe vorläufige Fassung.
+        val access = Mutex()
     }
 }

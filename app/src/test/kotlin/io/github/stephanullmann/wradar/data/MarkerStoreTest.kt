@@ -1,5 +1,8 @@
 package io.github.stephanullmann.wradar.data
 
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -48,6 +51,19 @@ class MarkerStoreTest {
         runTest {
             MarkerStore(file).change { it + home }
             assertEquals(listOf(home, garden), store.change { it + garden })
+        }
+
+    @Test
+    fun `two activities keep both changes`() =
+        runTest {
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            val first = MarkerStore(file, dispatcher)
+            val second = MarkerStore(file, dispatcher)
+            first.change { before ->
+                launch(dispatcher, start = CoroutineStart.UNDISPATCHED) { second.change { it + garden } }
+                before + home
+            }
+            assertEquals(listOf(home, garden), store.read())
         }
 
     @Test
