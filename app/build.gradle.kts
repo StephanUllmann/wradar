@@ -79,6 +79,9 @@ abstract class MapPackageTask : DefaultTask() {
     @get:Input
     abstract val sha256: Property<String>
 
+    @get:Internal
+    abstract val offline: Property<Boolean>
+
     @get:OutputFile
     abstract val download: RegularFileProperty
 
@@ -94,8 +97,14 @@ abstract class MapPackageTask : DefaultTask() {
 
     /** Erst unter dem endgültigen Namen gilt die Datei. Ein Abbruch hinterlässt also nie eine halbe. */
     private fun fetch(file: File) {
+        if (offline.get()) {
+            throw GradleException(
+                "Die mitgelieferte Karte fehlt oder ist beschädigt, und Gradle läuft mit --offline.\n" +
+                    "Ohne --offline bauen oder die Datei selbst laden und ablegen:\n${url.get()}\n-> $file",
+            )
+        }
         logger.lifecycle("Lade die mitgelieferte Karte von ${url.get()}")
-        val partial = File(file.path + ".part")
+        val partial = Files.createTempFile(file.parentFile.toPath(), "package-", ".part").toFile()
         try {
             val connection = URI(url.get()).toURL().openConnection()
             connection.connectTimeout = 30_000
@@ -132,6 +141,7 @@ val provideMapPackage =
         description = "Lädt die mitgelieferte Karte, falls sie fehlt oder beschädigt ist."
         url = mapPackage.getProperty("url")
         sha256 = mapPackage.getProperty("sha256")
+        offline = gradle.startParameter.isOffline
         download = layout.projectDirectory.file("map-package/package.db")
     }
 
