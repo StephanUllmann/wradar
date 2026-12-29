@@ -1,7 +1,6 @@
 package io.github.stephanullmann.wradar.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -15,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -55,7 +55,8 @@ const val NO_DATA_COLOR = 0x4D7D7D7D
 @Composable
 fun RadarLegend(modifier: Modifier = Modifier) {
     val number = NumberFormat.getInstance(Locale.GERMANY)
-    Surface(modifier, shape = MaterialTheme.shapes.medium) {
+    val colors = MaterialTheme.colorScheme
+    Surface(modifier, border = BorderStroke(1.dp, colors.outlineVariant)) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(12.dp)) {
             Text(
                 stringResource(R.string.legend_title),
@@ -74,7 +75,13 @@ fun RadarLegend(modifier: Modifier = Modifier) {
                     },
                 )
             }
-            LegendRow(Color(NO_DATA_COLOR), stringResource(R.string.legend_no_data))
+            // So blass wie auf der Karte und deshalb mit Rand.
+            val noData = Color(NO_DATA_COLOR).let { it.copy(alpha = it.alpha * RADAR_OPACITY) }
+            LegendRow(
+                noData.compositeOver(colors.background),
+                stringResource(R.string.legend_no_data),
+                BorderStroke(1.dp, colors.outline),
+            )
         }
     }
 }
@@ -83,9 +90,10 @@ fun RadarLegend(modifier: Modifier = Modifier) {
 private fun LegendRow(
     color: Color,
     text: String,
+    border: BorderStroke? = null,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(20.dp).background(color))
+        Surface(Modifier.size(20.dp), color = color, border = border) {}
         Text(text, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodyMedium)
     }
 }

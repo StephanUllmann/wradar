@@ -284,13 +284,15 @@ class MapPackageTest {
 
     /** Sonst sucht die Karte Kacheln unter einer Adresse, die im Paket nicht vorkommt. */
     @Test
-    fun `the style asks for the tiles of the package`() {
+    fun `both styles ask for the tiles of the package`() {
         val name =
             Properties()
                 .apply { File("map-package.properties").reader().use(::load) }
                 .getProperty("name")
-        val style = File("src/main/assets/map/style.json").readText()
-        val dates = Regex("""openfreemap\.org/planet/(\d{8})_\d{6}_pt/\{z}/\{x}/\{y}\.pbf""").findAll(style)
-        assertEquals(listOf(name), dates.map { "karte-" + it.groupValues[1] }.toList())
+        for (file in listOf("style.json", "style-dark.json")) {
+            val style = File("src/main/assets/map/$file").readText()
+            val dates = Regex("""openfreemap\.org/planet/(\d{8})_\d{6}_pt/\{z}/\{x}/\{y}\.pbf""").findAll(style)
+            assertEquals(file, listOf(name), dates.map { "karte-" + it.groupValues[1] }.toList())
+        }
     }
 }

@@ -1,0 +1,42 @@
+<!-- Vordergrund des App-Icons, siehe DESIGN.md. Wer hier etwas ändert, erzeugt das Bild in res/drawable-nodpi neu. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="1296" height="1296">
+<defs>
+<linearGradient id="d1" x1=".1" x2=".5" y1="0" y2="1"><stop offset="0" stop-color="#b9e5db"/><stop offset=".55" stop-color="#b9e5db"/><stop offset="1" stop-color="#6fc0b0"/></linearGradient>
+<linearGradient id="d2" x1=".1" x2=".5" y1="0" y2="1"><stop offset="0" stop-color="#b3e2d7"/><stop offset=".55" stop-color="#b3e2d7"/><stop offset="1" stop-color="#6fc0b0"/></linearGradient>
+<linearGradient id="d3" x1=".1" x2=".5" y1="0" y2="1"><stop offset="0" stop-color="#d3f0e9"/><stop offset=".55" stop-color="#d3f0e9"/><stop offset="1" stop-color="#86cdbf"/></linearGradient>
+<radialGradient id="dome" cx=".5" cy="0" r="1"><stop offset="0" stop-color="#5fb5a5"/><stop offset=".55" stop-color="#93d0c3"/><stop offset="1" stop-color="#d3f0e9"/></radialGradient>
+<filter id="w" x="0" y="0" width="108" height="108" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feTurbulence type="fractalNoise" baseFrequency=".055" numOctaves="2" seed="11" result="n"/>
+<feDisplacementMap in="SourceGraphic" in2="n" scale="2.2" xChannelSelector="R" yChannelSelector="G" result="s"/>
+<feColorMatrix in="n" values="0 0 0 0 .74 0 0 0 0 .92 0 0 0 0 .88 0 2.6 0 0 -1.12" result="l"/><feComposite in="l" in2="s" operator="in" result="ll"/>
+<feGaussianBlur in="s" stdDeviation=".75" result="b"/><feComponentTransfer in="b" result="bi"><feFuncA type="linear" slope="-1.25" intercept="1.1"/></feComponentTransfer>
+<feFlood flood-color="#2f8a7d" flood-opacity=".75"/><feComposite in2="bi" operator="in"/><feComposite in2="s" operator="in" result="e"/>
+<feMerge><feMergeNode in="s"/><feMergeNode in="ll"/><feMergeNode in="e"/></feMerge>
+</filter>
+</defs>
+<g filter="url(#w)">
+<g transform="translate(53 57.5) scale(0.84) translate(-54 -54)">
+<path d="M55 28C54 24 56 21 60 20" fill="none" stroke="#93d0c3" stroke-width="2.4" stroke-linecap="round"/>
+<path d="M24 58C25 40 38 28 55 27C73 27 85 39 86 56Q78.5 47.8 71 54.5Q63.0 46.5 55 53.5Q47.0 47.0 39 55.5Q31.5 49.2 24 58Z" fill="url(#dome)"/>
+<path d="M55 29Q43 40 39 54.0" fill="none" stroke="#3b2f63" stroke-width="1.15" stroke-linecap="round" opacity=".9"/>
+<path d="M55 29Q55 40 55 52.0" fill="none" stroke="#3b2f63" stroke-width="1.15" stroke-linecap="round" opacity=".9"/>
+<path d="M55 29Q67 40 71 53.0" fill="none" stroke="#3b2f63" stroke-width="1.15" stroke-linecap="round" opacity=".9"/>
+<path d="M44.5 38L38 41" stroke="#3b2f63" stroke-width=".7" stroke-linecap="round" opacity=".6"/>
+<path d="M42 44L34 48" stroke="#3b2f63" stroke-width=".7" stroke-linecap="round" opacity=".6"/>
+<path d="M64 37L71 40" stroke="#3b2f63" stroke-width=".7" stroke-linecap="round" opacity=".6"/>
+<path d="M67 43L76 46" stroke="#3b2f63" stroke-width=".7" stroke-linecap="round" opacity=".6"/>
+<path d="M55 36L60 40" stroke="#3b2f63" stroke-width=".7" stroke-linecap="round" opacity=".6"/>
+<path d="M55 43L61 46.5" stroke="#3b2f63" stroke-width=".7" stroke-linecap="round" opacity=".6"/>
+<path d="M55 38L50 42" stroke="#3b2f63" stroke-width=".7" stroke-linecap="round" opacity=".6"/>
+<path d="M55 45L49 48" stroke="#3b2f63" stroke-width=".7" stroke-linecap="round" opacity=".6"/>
+<g transform="translate(41.00 62.00)">
+<path d="M0 0C1.00 4.55 4.00 6.50 4.00 9.36A4.00 3.64 0 0 1 -4.00 9.36C-4.00 6.50 -1.00 4.55 0 0Z" fill="url(#d1)"/>
+</g>
+<g transform="translate(56.00 60.00)">
+<path d="M0 0C1.35 7.00 5.40 10.00 5.40 14.40A5.40 5.60 0 0 1 -5.40 14.40C-5.40 10.00 -1.35 7.00 0 0Z" fill="url(#d2)"/>
+</g>
+<g transform="translate(71.00 61.00)">
+<path d="M0 0C1.00 4.55 4.00 6.50 4.00 9.36A4.00 3.64 0 0 1 -4.00 9.36C-4.00 6.50 -1.00 4.55 0 0Z" fill="url(#d3)"/>
+</g>
+</g>
+</g></svg>

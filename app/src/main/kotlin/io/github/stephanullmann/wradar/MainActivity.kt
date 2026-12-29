@@ -8,7 +8,6 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.material3.MaterialTheme
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.stephanullmann.wradar.data.LocationRepository
@@ -19,6 +18,7 @@ import io.github.stephanullmann.wradar.data.RadarCache
 import io.github.stephanullmann.wradar.data.RadarRepository
 import io.github.stephanullmann.wradar.state.MapViewModel
 import io.github.stephanullmann.wradar.ui.MapScreen
+import io.github.stephanullmann.wradar.ui.WradarTheme
 import java.io.File
 
 /** Einstiegspunkt der App. Hier werden die Schichten von Hand verbunden. */
@@ -58,11 +58,16 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Die Karte ist immer hell, also brauchen die Systemleisten auch im Dunkelmodus dunkle Symbole.
-        val darkIcons = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
-        enableEdgeToEdge(statusBarStyle = darkIcons, navigationBarStyle = darkIcons)
+        // SystemBarStyle.auto legte hinter die Navigationsleiste einen Schleier.
+        val transparentBars =
+            if (resources.configuration.isNightModeActive) {
+                SystemBarStyle.dark(Color.TRANSPARENT)
+            } else {
+                SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+            }
+        enableEdgeToEdge(statusBarStyle = transparentBars, navigationBarStyle = transparentBars)
         setContent {
-            MaterialTheme {
+            WradarTheme {
                 MapScreen(viewModel)
             }
         }

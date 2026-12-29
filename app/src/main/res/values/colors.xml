@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#1F5C99</color>
+    <color name="ic_launcher_background">#4A3A7C</color>
+    <!-- Grundfarbe der Karte. Startbildschirm und Fenster haben sie auch, damit beim Öffnen nichts aufblitzt. -->
+    <color name="map_background">#EFF1F5</color>
 </resources>

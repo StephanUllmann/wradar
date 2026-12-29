@@ -1,0 +1,31 @@
+<!-- Einfarbige Fassung des App-Icons, siehe DESIGN.md. Schwarze Linien in der Maske sind Lücken. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+<mask id="mb">
+<rect width="108" height="108" fill="#000"/>
+<g transform="translate(53 57.5) scale(0.84) translate(-54 -54)">
+<path d="M55 28C54 24 56 21 60 20" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>
+<path d="M24 58C25 40 38 28 55 27C73 27 85 39 86 56Q78.5 47.8 71 54.5Q63.0 46.5 55 53.5Q47.0 47.0 39 55.5Q31.5 49.2 24 58Z" fill="#fff"/>
+<path d="M55 29Q43 40 39 54.0" fill="none" stroke="#000" stroke-width="1.15" stroke-linecap="round" />
+<path d="M55 29Q55 40 55 52.0" fill="none" stroke="#000" stroke-width="1.15" stroke-linecap="round" />
+<path d="M55 29Q67 40 71 53.0" fill="none" stroke="#000" stroke-width="1.15" stroke-linecap="round" />
+<path d="M44.5 38L38 41" stroke="#000" stroke-width=".7" stroke-linecap="round" />
+<path d="M42 44L34 48" stroke="#000" stroke-width=".7" stroke-linecap="round" />
+<path d="M64 37L71 40" stroke="#000" stroke-width=".7" stroke-linecap="round" />
+<path d="M67 43L76 46" stroke="#000" stroke-width=".7" stroke-linecap="round" />
+<path d="M55 36L60 40" stroke="#000" stroke-width=".7" stroke-linecap="round" />
+<path d="M55 43L61 46.5" stroke="#000" stroke-width=".7" stroke-linecap="round" />
+<path d="M55 38L50 42" stroke="#000" stroke-width=".7" stroke-linecap="round" />
+<path d="M55 45L49 48" stroke="#000" stroke-width=".7" stroke-linecap="round" />
+<g transform="translate(41.00 62.00)">
+<path d="M0 0C1.00 4.55 4.00 6.50 4.00 9.36A4.00 3.64 0 0 1 -4.00 9.36C-4.00 6.50 -1.00 4.55 0 0Z" fill="#fff"/>
+</g>
+<g transform="translate(56.00 60.00)">
+<path d="M0 0C1.35 7.00 5.40 10.00 5.40 14.40A5.40 5.60 0 0 1 -5.40 14.40C-5.40 10.00 -1.35 7.00 0 0Z" fill="#fff"/>
+</g>
+<g transform="translate(71.00 61.00)">
+<path d="M0 0C1.00 4.55 4.00 6.50 4.00 9.36A4.00 3.64 0 0 1 -4.00 9.36C-4.00 6.50 -1.00 4.55 0 0Z" fill="#fff"/>
+</g>
+</g>
+</mask>
+<rect width="108" height="108" fill="currentColor" mask="url(#mb)"/>
+</svg>

@@ -2,6 +2,8 @@ package io.github.stephanullmann.wradar.ui
 
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -10,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -38,7 +41,8 @@ import org.maplibre.android.tile.TileOperation
 import java.io.IOException
 import java.nio.ByteBuffer
 
-private const val STYLE_URL = "asset://map/style.json"
+private const val LIGHT_STYLE_URL = "asset://map/style.json"
+private const val DARK_STYLE_URL = "asset://map/style-dark.json"
 private const val VISIBLE_WIDTH_METERS = 100_000.0
 private val GERMANY = LatLngBounds.from(latNorth = 55.1, lonEast = 15.1, latSouth = 47.2, lonWest = 5.8)
 
@@ -80,10 +84,13 @@ fun EmbeddedMap(
         }
     }
 
+    // Wechselt das System zwischen hell und dunkel, entsteht die Karte neu, wie beim Drehen.
+    val styleUrl = if (isSystemInDarkTheme()) DARK_STYLE_URL else LIGHT_STYLE_URL
+
     // Erst mit dem richtigen Ausschnitt, sonst fragt MapLibre zuerst Kacheln für den Golf von Guinea an.
     val hasViewport = shownViewport != null
     LaunchedEffect(map, mapReady, hasViewport) {
-        if (mapReady && hasViewport) map?.setStyle(STYLE_URL) { style = it }
+        if (mapReady && hasViewport) map?.setStyle(styleUrl) { style = it }
     }
 
     LaunchedEffect(style) {
@@ -157,6 +164,7 @@ private suspend fun decode(png: ByteArray): Bitmap? =
 private fun rememberMapView(): MapView {
     val context = LocalContext.current
     val description = stringResource(R.string.map_description)
+    val background = MaterialTheme.colorScheme.background.toArgb()
     val mapView =
         remember {
             MapLibre.getInstance(context)
@@ -171,6 +179,8 @@ private fun rememberMapView(): MapView {
                     // Norden bleibt oben und die Karte flach, sonst gäbe es keine eindeutige sichtbare Breite.
                     .rotateGesturesEnabled(false)
                     .tiltGesturesEnabled(false)
+                    // MapLibre deckt die Fläche bis zum ersten Kartenbild ab, sonst in einem hellen Grau.
+                    .foregroundLoadColor(background)
             MapView(context, options).apply {
                 contentDescription = description
                 onCreate(null)

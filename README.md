@@ -9,6 +9,8 @@ wradar entsteht in vier Schritten:
 3. Zeitregler mit Vorhersage, Animation und Radar-Cache (fertig)
 4. Mitgelieferte Karte von Deutschland, auch ohne Netz (fertig)
 
+Farben, Schrift, Formen und Icon beschreibt [DESIGN.md](DESIGN.md).
+
 ## Voraussetzungen
 
 - **Android 17** (API 37) auf dem Gerät oder im Emulator. Ältere Versionen werden nicht unterstützt.
@@ -38,6 +40,14 @@ gh release create karte-20261227 /tmp/wradar-karte/karte-20261227.db --prereleas
 
 In die Notizen gehören die Quellen und Lizenzen aus der Tabelle unten. Zuletzt die geänderten Dateien im Repo committen. Ältere Releases bleiben stehen, sonst lassen sich ältere Stände der App nicht mehr bauen.
 
+### Farben der Karte ändern
+
+Die Farben stehen in den Tabellen `LIGHT` und `DARK` in `tools/build_map_package.py`. Danach schreibt dieser Befehl beide Kartenstile neu. Kartendatei und Release bleiben unverändert, geladen wird höchstens das Original des Stils (12 KB):
+
+```sh
+python3 -I tools/build_map_package.py --styles /tmp/wradar-karte
+```
+
 ### Quellen und Lizenzen
 
 | Teil | Quelle | Lizenz |
@@ -47,7 +57,9 @@ In die Notizen gehören die Quellen und Lizenzen aus der Tabelle unten. Zuletzt 
 | Kacheln, Schrift- und Symboldateien | [OpenFreeMap](https://openfreemap.org) | wie die jeweiligen Quellen |
 | Geländeschattierung | [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) | gemeinfrei |
 | Kartenstil und Symbole | OSM Liberty in der Fassung von OpenFreeMap | siehe [style-LICENSE.md](app/src/main/assets/map/style-LICENSE.md) |
-| Schrift | Noto Sans | [SIL Open Font License 1.1](app/src/main/assets/map/glyphs/LICENSE.md) |
+| Farben | [Catppuccin](https://catppuccin.com/palette/), Latte und Mocha | [MIT](https://github.com/catppuccin/catppuccin/blob/main/LICENSE) |
+| Schrift der Karte | Noto Sans | [SIL Open Font License 1.1](app/src/main/assets/map/glyphs/LICENSE.md) |
+| Schrift der Bedienelemente | [Sarabun](https://github.com/cadsondemak/Sarabun) | [SIL Open Font License 1.1](app/src/main/assets/fonts/sarabun-LICENSE.txt) |
 | Radarbilder | [Deutscher Wetterdienst](https://www.dwd.de) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 
 ## Bauen und installieren
