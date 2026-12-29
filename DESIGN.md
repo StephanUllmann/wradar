@@ -1,0 +1,62 @@
+# Gestaltung
+
+Der Regen ist das Wichtigste auf dem Bildschirm. Alles andere bleibt ruhig und ist nie so bunt wie die Regenskala. Die App folgt der Einstellung des Systems für hell und dunkel und hat keinen eigenen Schalter. Farben aus dem Hintergrundbild (Material You) benutzt sie nicht, denn ein zufälliges Grün oder Rot könnte wie ein Messwert wirken.
+
+## Farben
+
+Flächen, Schrift und Karte kommen aus [Catppuccin](https://catppuccin.com/palette/), hell aus Latte und dunkel aus Mocha. Eigen ist nur das gedämpfte Violett im hellen Modus, „Veilchen“. Das Mauve von Latte läge zu nah am Violett, mit dem der DWD extremen Regen zeichnet.
+
+| Rolle | Hell | Dunkel | Rolle in Material |
+| --- | --- | --- | --- |
+| Leiste und Flächen | `#eff1f5` | `#181825` | `surface` |
+| Grund der Karte, Fenster, Startbildschirm | `#eff1f5` | `#1e1e2e` | `background` |
+| Trennlinie über der Leiste, Rand der Legende | `#bcc0cc` | `#45475a` | `outlineVariant` |
+| Schrift | `#4c4f69` | `#cdd6f4` | `onSurface` |
+| Leisere Schrift | `#5c5f77` | `#a6adc8` | `onSurfaceVariant` |
+| Standort-Knopf | `#4a3a7c` | `#cba6f7` | `primaryContainer` |
+| Symbol darauf | `#ffffff` | `#1c1733` | `onPrimaryContainer` |
+| Balken einer Messung | `#6c6f85` | `#a6adc8` | `outline` |
+| Balken einer Vorhersage | `#6a55a6` | `#cba6f7` | `secondary` |
+| Zeitfeld bei einer Vorhersage | `#e4def3` | `#45475a` | `secondaryContainer` |
+| Griff des Reglers | `#4c4f69` | `#ffffff` | keine, siehe `RadarThumb` |
+| Unterstreichung von Links und „mm/h“ | `#7287fd` | `#b4befe` | `tertiary` |
+| Meldungen, veraltetes Bild | `#d20f39` | `#f38ba8` | `errorContainer` |
+| Schrift darauf | `#ffffff` | `#181825` | `onErrorContainer` |
+
+- Violett heißt Vorhersage oder „hier tippen“, nie Regen. Ob ein Bild Messung oder Vorhersage ist, steht immer auch als Wort da.
+- Rot heißt: Etwas stimmt nicht oder ist veraltet.
+- Schrift hat mindestens 4,5:1 Kontrast, Symbole und Balken mindestens 3:1. `ThemeTest` rechnet das nach.
+- Radarbild und Legende behalten in beiden Modi die Farben des DWD.
+
+Die Farben der Bedienelemente stehen in `ui/Theme.kt`. Was Android schon vor dem Start der App braucht, steht in `res/values` und `res/values-night`.
+
+## Karte
+
+Beide Stile entstehen aus demselben Original mit den Farbtabellen `LIGHT` und `DARK` in `tools/build_map_package.py`, siehe [README](README.md#farben-der-karte-ändern). `style.json` ist der helle, `style-dark.json` der dunkle. Von Hand ändert man sie nicht.
+
+- Keine Linie ist gelb, orange oder rot, denn das sähe aus wie starker Regen. Autobahnen sind grau, übrige Straßen im hellen Stil weiß, im dunklen dunkelgrau.
+- Orte, Straßennummern und Sehenswürdigkeiten haben fertige Symbole auf weißem Grund. Im dunklen Stil sind sie halb durchsichtig, damit sie nicht blenden.
+- Die Beschriftung ist Noto Sans.
+
+## Schrift
+
+[Sarabun](https://fonts.google.com/specimen/Sarabun) in 400 und 600. Die Uhrzeit ist groß und halbfett (20 sp), „Messung“ oder „Vorhersage“ daneben normal (17 sp). Alle Größen wachsen mit der Schriftgröße des Systems.
+
+## Formen
+
+Alles ist eckig, ohne Rundungen. Einen Schatten hat nur der Standort-Knopf. Flächen, die auf der Karte sonst untergingen, bekommen eine dünne Linie.
+
+## Icon
+
+Ein Blatt als Regenschirm mit drei Tropfen auf Veilchen (`#4a3a7c`). Alles Wichtige liegt in einem Kreis von 66 dp um die Mitte, den jede Maske eines Startbildschirms frei lässt.
+
+Das Original liegt in `design/`. Den Aquarelleffekt erzeugt ein SVG-Filter, den Android nicht kennt. In der App liegt deshalb ein Bild, zu erzeugen mit Chrome oder Chromium und ImageMagick:
+
+```sh
+chromium --headless --default-background-color=00000000 --window-size=1296,1296 --screenshot=/tmp/icon.png design/icon-foreground.svg
+magick /tmp/icon.png -resize 432x432 -quality 92 app/src/main/res/drawable-nodpi/ic_launcher_foreground.webp
+```
+
+432 Bildpunkte entsprechen den 108 dp eines Icons in der feinsten üblichen Auflösung, kleiner rechnet Android selbst.
+
+Die einfarbige Fassung ist die Vektorgrafik `ic_launcher_monochrome.xml`. Masken kennt Android dort nicht. In einem Zeichenprogramm macht man deshalb aus den Linien von `design/icon-monochrome.svg` Flächen und zieht die Blattadern vom Blatt ab.
