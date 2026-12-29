@@ -1,0 +1,16 @@
+# Gradle und Build-Ergebnisse
+.gradle/
+.kotlin/
+build/
+
+# Rechnerabhängig: Android Studio und Pfad zum Android SDK
+.idea/
+*.iml
+local.properties
+
+# Signaturschlüssel gehören nie ins Repository
+*.jks
+*.keystore
+
+# Leere Datei, die Gradle bei jedem --write-locks anlegt; gebraucht wird nur app/gradle.lockfile
+settings-gradle.lockfile
