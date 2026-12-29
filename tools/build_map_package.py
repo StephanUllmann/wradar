@@ -47,6 +47,8 @@ GERMANY = (5.0, 46.2, 15.9, 56.1)
 LANDSCAPE = (-5.0, 47.2, 25.5, 55.1)
 PORTRAIT = (5.8, 44.0, 15.1, 57.6)
 VECTOR_ZOOM, LANDSCAPE_VECTOR_ZOOM, SHADING_ZOOM = 8, 4, 6
+# 7680–7935 (Latin Extended Additional): großes ß (ẞ) und vietnamesische Zeichen für feinere Zoomstufen in Deutschland.
+EXTRA_GLYPH_RANGES = (7680,)
 
 SHADING_URL = "https://tiles.openfreemap.org/natural_earth/ne2sr/{z}/{x}/{y}.png"
 # MapLibre fragt eine Kachel erst nach ihrem Ablauf beim Server nach. Beim Einspielen gewinnt die jüngere Kachel, das
@@ -256,7 +258,7 @@ def write_glyphs(archive, vector):
     # Kacheln bis Stufe 4 reichen weit über Europa hinaus.
     text = "".join(names(data) for (z, _, _), data in vector.items() if z > LANDSCAPE_VECTOR_ZOOM)
     # Chinesische und ähnliche Zeichen ab 0x2E80 zeichnet MapLibre mit der Schrift des Geräts.
-    starts = sorted({ord(letter) // 256 * 256 for letter in set(text) if ord(letter) < 0x2E80})
+    starts = sorted({*EXTRA_GLYPH_RANGES, *(ord(letter) // 256 * 256 for letter in set(text) if ord(letter) < 0x2E80)})
     with tarfile.open(archive) as tar:
         for font in ("Noto Sans Regular", "Noto Sans Bold", "Noto Sans Italic"):
             (folder / font).mkdir()
