@@ -168,6 +168,20 @@ val vulnerabilityScan =
         commandLine("osv-scanner", "scan", "source", "--lockfile=gradle.lockfile")
     }
 
+tasks.withType<Test>().configureEach {
+    // MapPackageTest und MapStyleTest lesen diese Dateien direkt; ohne Angabe überspringt Gradle die Tests aus dem Cache.
+    inputs.files(
+        layout.projectDirectory.files(
+            "map-package.properties",
+            "src/main/assets/map/style.json",
+            "src/main/assets/map/style-dark.json",
+            "src/main/assets/map/sprites/ofm.json",
+            "src/main/res/values/colors.xml",
+            "src/main/res/values-night/colors.xml",
+        ),
+    )
+}
+
 tasks.check {
     dependsOn("assembleRelease", vulnerabilityScan)
 }

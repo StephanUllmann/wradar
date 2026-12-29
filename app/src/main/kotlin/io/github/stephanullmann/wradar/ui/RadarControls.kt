@@ -122,7 +122,17 @@ private fun RadarStatus(
     // Kommt nach langer Pause ein neuer Lauf, liegt das alte Bild noch einen Augenblick lang auf der Karte.
     val outdated = shown != null && (radar.outdated || shown.frame !in radar.frames)
     // Das Feld ist nur so breit wie sein Text.
-    Box(modifier) {
+    Box(modifier, Alignment.CenterStart) {
+        val style = MaterialTheme.typography.titleMedium
+        if (shown != null) {
+            // Unsichtbar der längste Text: Sonst hüpft die Leiste bei großer Schrift zwischen einer und zwei Zeilen.
+            val longest = describe(shown.frame.copy(run = Instant.EPOCH), hasImage = true, radar, outdated)
+            Text(
+                emphasizeTime(longest, shown.frame, outdated),
+                Modifier.padding(horizontal = 10.dp, vertical = 3.dp).alpha(0f).clearAndSetSemantics {},
+                style = style,
+            )
+        }
         Surface(
             color =
                 when {
@@ -132,11 +142,7 @@ private fun RadarStatus(
                 },
         ) {
             Box(Modifier.padding(horizontal = 10.dp, vertical = 3.dp), Alignment.CenterStart) {
-                val style = MaterialTheme.typography.titleMedium
                 if (shown != null) {
-                    // Unsichtbar der längste Text: Sonst hüpft die Leiste bei großer Schrift zwischen einer und zwei Zeilen.
-                    val longest = describe(shown.frame.copy(run = Instant.EPOCH), hasImage = true, radar, outdated)
-                    Text(emphasizeTime(longest, shown.frame, outdated), Modifier.alpha(0f).clearAndSetSemantics {}, style = style)
                     Text(emphasizeTime(describe(shown.frame, shown.hasImage, radar, outdated), shown.frame, outdated), style = style)
                 } else {
                     // Eine Karte ohne Radar sähe sonst nach „kein Regen“ aus.
@@ -250,7 +256,8 @@ private fun RadarTrack(
             MaterialTheme.typography.labelMedium.copy(color = colors.onSurface),
         )
     val textHeight = with(LocalDensity.current) { nowText.size.height.toDp() }
-    Canvas(Modifier.fillMaxWidth().height(textHeight * 2 + 28.dp)) {
+    // Der Griff ragt 18,5 dp über die Mitte hinaus; mit 40 dp bleibt er unter „jetzt“.
+    Canvas(Modifier.fillMaxWidth().height(textHeight * 2 + 40.dp)) {
         val stepWidth = size.width / (radar.frames.size - 1)
         radar.frames.forEachIndexed { index, frame ->
             // Dort steht der Griff. Im Querformat sähe der Balken links und rechts daneben hervor.

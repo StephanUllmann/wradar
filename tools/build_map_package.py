@@ -202,7 +202,8 @@ def fetch_archive(path, digest, work):
         check_archive(file, digest)
         return file
     partial = file.with_suffix(".part")
-    with urllib.request.urlopen(ASSETS_URL + path, timeout=30) as response, partial.open("wb") as target:
+    request = urllib.request.Request(ASSETS_URL + path, headers={"User-Agent": "wradar"})
+    with urllib.request.urlopen(request, timeout=30) as response, partial.open("wb") as target:
         shutil.copyfileobj(response, target)
     check_archive(partial, digest)
     return partial.rename(file)

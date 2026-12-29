@@ -15,6 +15,8 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.takeOrElse
 
 /** Unterstreicht, was man antippen kann. Compose selbst kann das nur in der Farbe der Schrift. */
 @Composable
@@ -30,16 +32,20 @@ fun UnderlinedText(
         text,
         modifier.drawBehind {
             val shown = layout ?: return@drawBehind
-            val gap = style.fontSize.toPx() * 0.22f
+            if (shown.layoutInput.text.text != text.text) return@drawBehind
+            val gap = style.fontSize.takeOrElse { 14.sp }.toPx() * 0.22f
             for (range in underlined) {
+                if (range.collapsed) continue
                 for (line in shown.getLineForOffset(range.min)..shown.getLineForOffset(range.max - 1)) {
                     val first = maxOf(range.min, shown.getLineStart(line))
                     val last = minOf(range.max, shown.getLineEnd(line, visibleEnd = true)) - 1
+                    if (first > last) continue
+                    val bounds = shown.getPathForRange(first, last + 1).getBounds()
                     val y = shown.getLineBaseline(line) + gap
                     drawLine(
                         color,
-                        Offset(shown.getBoundingBox(first).left, y),
-                        Offset(shown.getBoundingBox(last).right, y),
+                        Offset(bounds.left, y),
+                        Offset(bounds.right, y),
                         strokeWidth = 1.dp.toPx(),
                     )
                 }
