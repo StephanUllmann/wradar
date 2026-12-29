@@ -7,7 +7,7 @@ wradar entsteht in vier Schritten:
 1. Karte rund um den eigenen Standort, 100 km breit (fertig)
 2. Aktuelles Regenradar über der Karte (fertig)
 3. Zeitregler mit Vorhersage, Animation und Radar-Cache (fertig)
-4. Mitgelieferte Karte
+4. Mitgelieferte Karte von Deutschland, auch ohne Netz (fertig)
 
 ## Voraussetzungen
 
@@ -20,6 +20,35 @@ Gradle muss nicht installiert sein, das erledigt `./gradlew`. Der Build muss abe
 ```sh
 export ANDROID_HOME="$HOME/Android/Sdk"
 ```
+
+## Mitgelieferte Karte
+
+Die App bringt die Karte von Deutschland bis Zoomstufe 8 mit. Feinere Stufen lädt sie beim Hineinzoomen von [OpenFreeMap](https://openfreemap.org) und merkt sie sich.
+
+Die Kartendatei (38,5 MB) liegt nicht in Git, sondern an einem [GitHub-Release](https://github.com/StephanUllmann/wradar/releases). Der erste Build lädt sie nach `app/map-package/` und prüft sie, dafür braucht er Internet. Danach bleibt sie liegen, auch nach `./gradlew clean`. Fehlt sie oder ist sie beschädigt, lädt der nächste Build sie neu. Adresse und Prüfsumme stehen in `app/map-package.properties`.
+
+### Karte erneuern
+
+`tools/build_map_package.py` baut die Kartendatei und schreibt Stil, Schriften, Symbole und `app/map-package.properties` ins Repo. Es braucht Python ab 3.12, Go ab 1.21 und rund 500 MB Platz. Die verfügbaren Stände der Kartendaten zeigt [files.txt](https://btrfs.openfreemap.com/files.txt).
+
+```sh
+python3 -I tools/build_map_package.py 20261227_080001_pt /tmp/wradar-karte
+gh release create karte-20261227 /tmp/wradar-karte/karte-20261227.db --prerelease --title "Karte vom 27.12.2026" --notes-file notizen.md
+```
+
+In die Notizen gehören die Quellen und Lizenzen aus der Tabelle unten. Zuletzt die geänderten Dateien im Repo committen. Ältere Releases bleiben stehen, sonst lassen sich ältere Stände der App nicht mehr bauen.
+
+### Quellen und Lizenzen
+
+| Teil | Quelle | Lizenz |
+| --- | --- | --- |
+| Kartendaten | © [OpenStreetMap](https://www.openstreetmap.org/copyright)-Mitwirkende | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
+| Aufbau der Kacheln | © [OpenMapTiles](https://openmaptiles.org/) | [BSD-3-Clause, Gestaltung CC BY 4.0](https://github.com/openmaptiles/openmaptiles/blob/master/LICENSE.md) |
+| Kacheln, Schrift- und Symboldateien | [OpenFreeMap](https://openfreemap.org) | wie die jeweiligen Quellen |
+| Geländeschattierung | [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) | gemeinfrei |
+| Kartenstil und Symbole | OSM Liberty in der Fassung von OpenFreeMap | siehe [style-LICENSE.md](app/src/main/assets/map/style-LICENSE.md) |
+| Schrift | Noto Sans | [SIL Open Font License 1.1](app/src/main/assets/map/glyphs/LICENSE.md) |
+| Radarbilder | [Deutscher Wetterdienst](https://www.dwd.de) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 
 ## Bauen und installieren
 

@@ -12,6 +12,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.stephanullmann.wradar.data.LocationRepository
+import io.github.stephanullmann.wradar.data.MapLibreStorage
+import io.github.stephanullmann.wradar.data.MapPackage
 import io.github.stephanullmann.wradar.data.NetworkRepository
 import io.github.stephanullmann.wradar.data.RadarCache
 import io.github.stephanullmann.wradar.data.RadarRepository
@@ -26,9 +28,20 @@ class MainActivity : ComponentActivity() {
             initializer {
                 // Das ViewModel überlebt die Activity, darf sie also nicht festhalten.
                 val radarRepository = RadarRepository()
+                val network = NetworkRepository(applicationContext)
+                val mapPackage =
+                    MapPackage(
+                        name = BuildConfig.MAP_PACKAGE,
+                        open = { applicationContext.assets.open("map/package.db") },
+                        storage = MapLibreStorage(applicationContext),
+                        temporaryFile = File(cacheDir, "map-package.db"),
+                        lastRecheckFile = File(filesDir, "last-tile-recheck"),
+                        cleanUpFile = File(filesDir, "map-clean-up"),
+                    )
                 MapViewModel(
                     positions = LocationRepository(applicationContext).positions(),
-                    connection = NetworkRepository(applicationContext).connection,
+                    connection = network.connection,
+                    internetValidated = network.validated,
                     loadNewest = radarRepository::newestMeasurement,
                     loadImage = radarRepository::image,
                     radarCache =
@@ -36,6 +49,8 @@ class MainActivity : ComponentActivity() {
                             directory = File(cacheDir, "radar"),
                             bootCount = Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT),
                         ),
+                    installMap = mapPackage::install,
+                    recheckTiles = mapPackage::recheckTilesIfDue,
                 )
             }
         }

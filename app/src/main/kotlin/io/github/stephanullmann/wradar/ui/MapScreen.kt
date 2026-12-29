@@ -117,7 +117,13 @@ fun MapScreen(viewModel: MapViewModel) {
             }
         },
     ) { innerPadding ->
-        EmbeddedMap(uiState.viewport, viewModel, onRadarShown = { shownRadar = it }, Modifier.fillMaxSize())
+        EmbeddedMap(
+            uiState.viewport,
+            uiState.mapReady,
+            viewModel,
+            onRadarShown = { shownRadar = it },
+            Modifier.fillMaxSize(),
+        )
         Box(Modifier.fillMaxSize().padding(innerPadding)) {
             // Rechts bleibt Platz für den Standort-Knopf.
             Column(Modifier.align(Alignment.BottomStart).padding(start = 8.dp, end = 88.dp, top = 8.dp, bottom = 8.dp)) {

@@ -47,6 +47,7 @@ class MapViewModelTest {
 
     /** Nach Volumen abgerechnet, damit hier nur die neueste Messung lädt. Die übrigen Bilder prüft [RadarLoaderTest]. */
     private val connection = MutableStateFlow(Connection.METERED)
+    private val internetValidated = MutableStateFlow(false)
 
     /** Alle Wartezeiten laufen in Testzeit, siehe [advanceTimeBy]. */
     private val dispatcher = UnconfinedTestDispatcher().also { Dispatchers.setMain(it) }
@@ -56,6 +57,10 @@ class MapViewModelTest {
     private val loads = mutableListOf<Duration>()
     private var radarSource: suspend () -> NewestMeasurement = { measurement() }
     private val directory = Files.createTempDirectory("radar").toFile()
+
+    /** Das Einspielen der Karte läuft, bis ein Test das Ergebnis nennt. */
+    private val installation = CompletableDeferred<Boolean>()
+    private var rechecks = 0
     private val viewModel: MapViewModel =
         createViewModel(connection) {
             loads += elapsedMillis().milliseconds
@@ -76,12 +81,15 @@ class MapViewModelTest {
     ) = MapViewModel(
         positions,
         connection,
+        internetValidated,
         loadNewest = { _, _ -> loadNewest() },
         loadImage = {
             assertEquals("Nur die neueste Messung", radar.position, it)
             awaitCancellation()
         },
         radarCache = RadarCache(directory, bootCount = 1, dispatcher),
+        installMap = { installation.await() },
+        recheckTiles = { rechecks++ },
         elapsedMillis,
     )
 
@@ -175,12 +183,68 @@ class MapViewModelTest {
         }
 
     @Test
-    fun `a map that loads after a failure clears the problem`() {
-        viewModel.onMapFailed()
+    fun `the map waits until the package is installed`() =
+        runTest(dispatcher) {
+            assertFalse(viewModel.uiState.value.mapReady)
+            advanceTimeBy(29.seconds)
+            assertFalse(viewModel.uiState.value.mapReady)
+            installation.complete(true)
+            assertTrue(viewModel.uiState.value.mapReady)
+        }
+
+    @Test
+    fun `without the package the map comes from the network`() {
+        installation.complete(false)
+        assertTrue(viewModel.uiState.value.mapReady)
+    }
+
+    @Test
+    fun `an installation that never ends does not hold up the map`() =
+        runTest(dispatcher) {
+            advanceTimeBy(30.seconds + 1.milliseconds)
+            assertTrue(viewModel.uiState.value.mapReady)
+            viewModel.onTileFailed()
+            assertTrue(viewModel.uiState.value.mapFailed)
+        }
+
+    @Test
+    fun `without the package a failing map server is reported until a tile arrives`() {
+        installation.complete(false)
+        viewModel.onTileFailed()
         assertTrue(viewModel.uiState.value.mapFailed)
-        viewModel.onMapLoaded()
+        viewModel.onTileLoaded()
         assertFalse(viewModel.uiState.value.mapFailed)
     }
+
+    @Test
+    fun `with the package a failing map server is no problem`() {
+        installation.complete(true)
+        viewModel.onTileFailed()
+        assertFalse(viewModel.uiState.value.mapFailed)
+    }
+
+    @Test
+    fun `without a connection the map server is not to blame`() =
+        runObserving {
+            installation.complete(false)
+            connection.value = Connection.NONE
+            viewModel.onTileFailed()
+            connection.value = Connection.METERED
+            assertFalse(viewModel.uiState.value.mapFailed)
+        }
+
+    @Test
+    fun `old tiles are rechecked only when the internet is really reachable`() =
+        runTest(dispatcher) {
+            val visible = launch { viewModel.observeDevice() }
+            assertEquals("Ein WLAN mit Anmeldeseite genügt nicht", 0, rechecks)
+            assertEquals("Das Radar wartet darauf nicht", 1, loads.size)
+            internetValidated.value = true
+            assertEquals(1, rechecks)
+            visible.cancel()
+            launch { viewModel.observeDevice() }.cancel()
+            assertEquals(2, rechecks)
+        }
 
     @Test
     fun `loads the radar at once and then every five minutes`() =
