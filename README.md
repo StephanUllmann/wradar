@@ -78,6 +78,8 @@ ANDROID_SERIAL=emulator-5554 ./gradlew installRelease
 
 Der Release-Build ist mit dem Entwicklungsschlüssel signiert, den Android auf jedem Rechner selbst anlegt. Das reicht für das eigene Telefon. Wer die App weitergeben will, braucht einen eigenen Schlüssel.
 
+R8 verkleinert den Release-Build und kürzt dabei Klassen- und Methodennamen, auch in Absturzberichten. Lesbar macht sie `retrace` aus den Android-Kommandozeilenwerkzeugen mit der Datei `app/build/outputs/mapping/release/mapping.txt` aus demselben Build. Wer die App weitergibt, sollte diese Datei aufheben: Der nächste Build kann sie überschreiben, `./gradlew clean` löscht sie.
+
 ## Prüfen
 
 Ein Befehl prüft alles und schlägt fehl, sobald ein Teil fehlschlägt:

@@ -49,6 +49,8 @@ android {
 
     buildTypes {
         release {
+            // R8 entfernt ungenutzten Code und kürzt Namen. Was MapLibre aus C++ aufruft, schützt es mit eigenen Regeln.
+            optimization { enable = true }
             // Debug-Schlüssel, damit installRelease ohne Geheimnisse läuft. Für eine Weitergabe ist ein eigener nötig.
             signingConfig = signingConfigs.getByName("debug")
         }
