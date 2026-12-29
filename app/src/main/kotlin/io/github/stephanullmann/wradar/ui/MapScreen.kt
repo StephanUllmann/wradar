@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -150,21 +152,24 @@ fun MapScreen(viewModel: MapViewModel) {
         // Rechts bleibt Platz für den Standort-Knopf. Im Querformat hält ihn schon das Feld der Markierung frei.
         val endSpace = if (landscape && markers.selected != null) 8.dp else 88.dp
         val notices: @Composable (Modifier) -> Unit = { modifier ->
-            Box(modifier) {
-                Column(Modifier.align(Alignment.TopCenter)) {
-                    if (!uiState.online) {
-                        ProblemBanner(stringResource(R.string.offline))
-                    } else {
-                        if (uiState.mapFailed) ProblemBanner(stringResource(R.string.map_failed))
-                        if (radar.refreshFailed) ProblemBanner(stringResource(R.string.radar_failed))
+            Column(modifier) {
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    // Bei großer Schrift ist manchmal nicht für alles Platz, dann lassen sich die Meldungen rollen.
+                    Column(Modifier.align(Alignment.TopCenter).verticalScroll(rememberScrollState())) {
+                        if (!uiState.online) {
+                            ProblemBanner(stringResource(R.string.offline))
+                        } else {
+                            if (uiState.mapFailed) ProblemBanner(stringResource(R.string.map_failed))
+                            if (radar.refreshFailed) ProblemBanner(stringResource(R.string.radar_failed))
+                        }
+                        if (markers.unreadable) ProblemBanner(stringResource(R.string.markers_unreadable))
                     }
-                    if (markers.unreadable) ProblemBanner(stringResource(R.string.markers_unreadable))
+                    // Die Legende liegt über den Meldungen, sonst wären bei großer Schrift ihre ersten Zeilen verdeckt.
+                    if (legendShown) {
+                        RadarLegend(Modifier.align(Alignment.BottomStart).padding(start = 8.dp, end = endSpace, top = 8.dp, bottom = 8.dp))
+                    }
                 }
-                // Die Legende liegt über den Meldungen, sonst wären bei großer Schrift ihre ersten Zeilen verdeckt.
-                Column(Modifier.align(Alignment.BottomStart).padding(start = 8.dp, end = endSpace, top = 8.dp, bottom = 8.dp)) {
-                    if (legendShown) RadarLegend(Modifier.weight(1f, fill = false).padding(bottom = 8.dp))
-                    MapAttribution()
-                }
+                MapAttribution(Modifier.padding(start = 8.dp, end = endSpace, bottom = 8.dp))
             }
         }
         val panel: @Composable (Modifier) -> Unit = { modifier ->
@@ -218,10 +223,11 @@ private fun ProblemBanner(text: String) {
 }
 
 @Composable
-private fun MapAttribution() {
+private fun MapAttribution(modifier: Modifier = Modifier) {
     // Eigener, leerer Stil: Sonst färbt Material die Links ein und unterstreicht sie selbst.
     val text = AnnotatedString.fromHtml(stringResource(R.string.map_attribution), TextLinkStyles(SpanStyle()))
     Surface(
+        modifier,
         color = MaterialTheme.colorScheme.surface.copy(alpha = ATTRIBUTION_OPACITY),
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
