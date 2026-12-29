@@ -201,6 +201,8 @@ class MapViewModelTest {
         runTest(dispatcher) {
             advanceTimeBy(30.seconds + 1.milliseconds)
             assertTrue(viewModel.uiState.value.mapReady)
+            viewModel.onTileFailed()
+            assertTrue(viewModel.uiState.value.mapFailed)
         }
 
     @Test

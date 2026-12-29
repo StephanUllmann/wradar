@@ -2,6 +2,8 @@ package io.github.stephanullmann.wradar.data
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.maplibre.android.LibraryLoaderProvider
+import org.maplibre.android.ModuleProvider
 import org.maplibre.android.http.HttpRequest
 import org.maplibre.android.http.HttpResponder
 import java.io.File
@@ -83,5 +85,18 @@ class PackageRequestTest {
         request(etag = "\"abc\"")
         assertEquals(listOf("tile", "tile", "tile"), requested)
         assertEquals(emptyList<String>(), answers)
+    }
+
+    @Test
+    fun `the module provider wraps requests to keep package tiles offline`() {
+        val default =
+            object : ModuleProvider {
+                override fun createHttpRequest() = network
+
+                override fun createLibraryLoaderProvider(): LibraryLoaderProvider = error("unbenutzt")
+            }
+        PackageAwareModules(default).createHttpRequest().executeRequest(responder, 1, "tile", "", "", packageDate, false)
+        assertEquals(emptyList<String>(), requested)
+        assertEquals(listOf("304 max-age=2000000000"), answers)
     }
 }
