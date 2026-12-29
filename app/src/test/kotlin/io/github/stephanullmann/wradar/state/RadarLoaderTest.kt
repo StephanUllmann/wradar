@@ -431,6 +431,36 @@ class RadarLoaderTest {
     }
 
     @Test
+    fun `images get another early retry after a successful round`() {
+        val noAnswer = { frame: RadarFrame -> if (frame.time == newestRun) null else IOException() }
+        failure = noAnswer
+        runVisible {
+            advanceTimeBy(30.seconds)
+            failure = { null }
+            advanceTimeBy(2.minutes)
+            assertEquals("Der frühe Versuch gelingt", 37, radar.available.size)
+
+            failure = noAnswer
+            advanceTimeBy(3.minutes)
+            assertEquals("Die nächste Messung und vier Bilder ihres Laufs", 5, newRequests().count { it.run == newestRun })
+            advanceTimeBy(1.minutes)
+            assertEquals(4, requests.size)
+        }
+    }
+
+    @Test
+    fun `slow images do not hold up the next measurement`() {
+        latency = { if (it.time == newestRun) 1.seconds else 70.seconds }
+        runVisible {
+            // Fünf Runden zu vier Bildern beginnen, bevor die nächste Messung nach fünf Minuten fällig ist.
+            advanceTimeBy(6.minutes)
+            val next = start + RADAR_STEP
+            assertEquals(RadarFrame(next, next), requests[1 + 5 * 4])
+            assertEquals(next, radar.arrival?.run)
+        }
+    }
+
+    @Test
     fun `nothing else is requested while the newest measurement cannot be loaded`() =
         runVisible {
             advanceTimeBy(1.minutes)
