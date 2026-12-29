@@ -29,10 +29,12 @@ class MainActivity : ComponentActivity() {
                 // Das ViewModel überlebt die Activity, darf sie also nicht festhalten.
                 val radarRepository = RadarRepository()
                 val network = NetworkRepository(applicationContext)
+                // Vorab gelesen: Im Lambda unten hielte applicationContext die Activity fest.
+                val assets = applicationContext.assets
                 val mapPackage =
                     MapPackage(
                         name = BuildConfig.MAP_PACKAGE,
-                        open = { applicationContext.assets.open("map/package.db") },
+                        open = { assets.open("map/package.db") },
                         storage = MapLibreStorage(applicationContext),
                         temporaryFile = File(cacheDir, "map-package.db"),
                         lastRecheckFile = File(filesDir, "last-tile-recheck"),
