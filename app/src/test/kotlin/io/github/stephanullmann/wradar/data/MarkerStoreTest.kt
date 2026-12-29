@@ -55,6 +55,30 @@ class MarkerStoreTest {
         }
 
     @Test
+    fun `never replaces a readable file with an invalid change`() =
+        runTest {
+            store.change { listOf(home) }
+            val invalid =
+                listOf(
+                    garden.copy(name = " "),
+                    garden.copy(name = "\u0085"),
+                    garden.copy(name = "Garten\n3\t1\t2\tBüro"),
+                    garden.copy(id = ""),
+                    garden.copy(id = "2\t1"),
+                    garden.copy(id = home.id),
+                    garden.copy(id = "\uD83C"),
+                    garden.copy(position = Position(Double.NaN, 0.0)),
+                    garden.copy(position = Position(0.0, Double.POSITIVE_INFINITY)),
+                    garden.copy(position = Position(-91.0, 0.0)),
+                    garden.copy(position = Position(0.0, 181.0)),
+                )
+            for (marker in invalid) {
+                assertFails { store.change { it + marker } }
+                assertEquals(listOf(home), MarkerStore(file).read())
+            }
+        }
+
+    @Test
     fun `a change starts from what is in the file`() =
         runTest {
             MarkerStore(file).change { it + home }

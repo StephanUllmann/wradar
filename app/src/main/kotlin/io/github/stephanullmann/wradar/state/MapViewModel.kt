@@ -11,6 +11,7 @@ import io.github.stephanullmann.wradar.data.Position
 import io.github.stephanullmann.wradar.data.RadarArrival
 import io.github.stephanullmann.wradar.data.RadarCache
 import io.github.stephanullmann.wradar.data.RadarFrame
+import io.github.stephanullmann.wradar.data.normalizeMarkerName
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -216,7 +217,7 @@ class MapViewModel(
     /** Setzt eine neue Markierung oder benennt die vorhandene um, je nach Dialog. */
     fun onNameConfirmed(input: String) {
         // Eingefügter Text kann Zeilenumbrüche enthalten.
-        val name = input.trim().replace(Regex("\\s+"), " ")
+        val name = normalizeMarkerName(input)
         if (name.isEmpty()) return
         when (val dialog = markers.value.dialog) {
             is MarkerDialog.New -> {

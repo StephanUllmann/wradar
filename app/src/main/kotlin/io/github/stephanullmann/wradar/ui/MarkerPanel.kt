@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import io.github.stephanullmann.wradar.R
 import io.github.stephanullmann.wradar.data.Marker
+import io.github.stephanullmann.wradar.data.normalizeMarkerName
 import io.github.stephanullmann.wradar.state.MarkerDialog
 
 /** Das Feld zur ausgewählten Markierung. Es ist so breit wie seine Knöpfe, darüber hat der Name [nameLines] Zeilen. */
@@ -109,7 +110,9 @@ private fun NameDialog(
     MarkerAlert(
         title,
         confirmButton = {
-            TextButton({ onConfirmed(name.text) }, enabled = name.text.isNotBlank()) { Text(stringResource(R.string.save)) }
+            TextButton({ onConfirmed(name.text) }, enabled = normalizeMarkerName(name.text).isNotEmpty()) {
+                Text(stringResource(R.string.save))
+            }
         },
         onDismiss,
     ) {

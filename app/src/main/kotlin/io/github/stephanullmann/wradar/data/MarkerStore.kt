@@ -20,6 +20,11 @@ data class Marker(
     val position: Position,
 )
 
+// Auf der JVM erfasst \s weniger Leerraum als auf Android, etwa nicht den Zeilenumbruch U+0085.
+private val WHITESPACE = Regex("[\\s\\p{Z}\u0085]+")
+
+internal fun normalizeMarkerName(input: String) = input.replace(WHITESPACE, " ").trim()
+
 /**
  * Alle Markierungen in einer Textdatei. Je Zeile stehen dort Kennung, Breitengrad, Längengrad und Name, durch
  * Tabulatoren getrennt. Die letzte Zeile ist immer [END]. Fehlt sie, ist die Datei unvollständig.
@@ -65,15 +70,20 @@ class MarkerStore(
 
     private fun readFile(): List<Marker> =
         try {
+            decode(Files.readAllBytes(file.toPath()))
+        } catch (_: NoSuchFileException) {
+            emptyList()
+        }
+
+    private fun decode(bytes: ByteArray): List<Marker> =
+        try {
             // Streng gelesen: Sonst würden aus kaputten Bytes Ersatzzeichen, und das nächste Speichern behielte sie.
-            val lines = Files.readAllBytes(file.toPath()).decodeToString(throwOnInvalidSequence = true).split("\n")
+            val lines = bytes.decodeToString(throwOnInvalidSequence = true).split("\n")
             require(lines.last() == END)
             val markers = lines.dropLast(1).map(::parse)
             // Mit derselben Kennung würden beim Löschen einer Markierung gleich mehrere verschwinden.
             require(markers.distinctBy { it.id }.size == markers.size)
             markers
-        } catch (_: NoSuchFileException) {
-            emptyList()
         } catch (_: RuntimeException) {
             // Ohne die Ursache, denn in ihr stünde ein Stück der Datei.
             throw IOException("Die Datei mit den Markierungen ist beschädigt")
@@ -81,7 +91,7 @@ class MarkerStore(
 
     private fun parse(line: String): Marker {
         val (id, latitude, longitude, name) = line.split("\t", limit = 4)
-        require(id.isNotBlank() && name.isNotBlank())
+        require(id.isNotBlank() && normalizeMarkerName(name).isNotEmpty())
         val position = Position(latitude.toDouble(), longitude.toDouble())
         // Mit einer unmöglichen Position stürzte die Karte ab, und zwar bei jedem Start.
         require(position.latitude in -90.0..90.0 && position.longitude in -180.0..180.0)
@@ -94,9 +104,12 @@ class MarkerStore(
         unreadable: Boolean,
     ) {
         val lines = markers.map { with(it) { "$id\t${position.latitude}\t${position.longitude}\t$name" } } + END
+        val bytes = lines.joinToString("\n").encodeToByteArray(throwOnInvalidSequence = true)
+        // Auch mit Tabulatoren und Zeilenumbrüchen muss der Leser genau dieselben Markierungen zurückbekommen.
+        if (decode(bytes) != markers) throw IOException("Die Markierungen lassen sich nicht unverändert speichern")
         val unfinished = File("${file.path}.tmp")
         FileOutputStream(unfinished).use {
-            it.write(lines.joinToString("\n").encodeToByteArray(throwOnInvalidSequence = true))
+            it.write(bytes)
             // Sonst könnte nach einem Stromausfall unter dem richtigen Namen eine leere Datei liegen.
             it.fd.sync()
         }

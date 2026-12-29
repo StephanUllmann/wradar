@@ -495,12 +495,21 @@ class MapViewModelTest {
 
     @Test
     fun `a blank name is not saved and keeps the dialog open`() {
-        for (blank in listOf("", "   ", "\u00A0\t\n")) {
+        for (blank in listOf("", "   ", "\u00A0\t\n", "\u0085", "\u0085 \n\u0085")) {
             viewModel.onMapLongPressed(berlin)
             viewModel.onNameConfirmed(blank)
             assertEquals(MarkerDialog.New(berlin), markers.dialog)
         }
         assertFalse(markerFile.exists())
+    }
+
+    @Test
+    fun `a pasted line break cannot erase existing markers on restart`() {
+        addMarker("Zuhause")
+        addMarker("\u0085")
+        assertEquals(MarkerDialog.New(berlin), markers.dialog)
+        viewModel.onNameConfirmed("\u0085Gärtnerei\u0085Groß\u0085")
+        assertEquals(listOf("Zuhause", "Gärtnerei Groß"), storedNames())
     }
 
     @Test
