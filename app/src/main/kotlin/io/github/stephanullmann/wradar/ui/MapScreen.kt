@@ -4,8 +4,11 @@ import android.Manifest.permission.ACCESS_COARSE_LOCATION
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -162,8 +165,13 @@ private fun ProblemBanner(text: String) {
     Surface(
         modifier = Modifier.padding(16.dp).semantics { liveRegion = LiveRegionMode.Polite },
         color = MaterialTheme.colorScheme.errorContainer,
+        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.error),
     ) {
-        Text(text, Modifier.padding(16.dp))
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 13.dp), Arrangement.spacedBy(12.dp)) {
+            // Schmuck: Was los ist, steht im Text.
+            Icon(painterResource(R.drawable.ic_warning), contentDescription = null, tint = MaterialTheme.colorScheme.error)
+            Text(text)
+        }
     }
 }
 

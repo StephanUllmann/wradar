@@ -35,10 +35,11 @@ val LightColors =
         forecast = Color(0xFF6A55A6),
         onForecast = Color(0xFFFFFFFF),
         forecastField = Color(0xFFE4DEF3),
-        underline = Color(0xFF7287FD),
+        underline = Color(0xFF6A7EF0),
         onUnderline = Color(0xFF11111B),
         problem = Color(0xFFD20F39),
         onProblem = Color(0xFFFFFFFF),
+        messageField = Color(0xFFEBE6F7),
     )
 
 val DarkColors =
@@ -58,6 +59,7 @@ val DarkColors =
         onUnderline = Color(0xFF11111B),
         problem = Color(0xFFF38BA8),
         onProblem = Color(0xFF181825),
+        messageField = Color(0xFF2D2746),
     )
 
 /**
@@ -81,6 +83,7 @@ private fun colors(
     onUnderline: Color,
     problem: Color,
     onProblem: Color,
+    messageField: Color,
 ): ColorScheme =
     lightColorScheme(
         primary = locate,
@@ -126,8 +129,8 @@ private fun colors(
         inverseOnSurface = surface,
         error = problem,
         onError = onProblem,
-        errorContainer = problem,
-        onErrorContainer = onProblem,
+        errorContainer = messageField,
+        onErrorContainer = text,
         outline = measurement,
         outlineVariant = divider,
         scrim = Color.Black,

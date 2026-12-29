@@ -35,6 +35,7 @@ class ThemeTest {
             assertContrast(4.5f, colors.onSurfaceVariant, colors.surface, "$mode, leisere Schrift")
             assertContrast(4.5f, colors.onSecondaryContainer, colors.secondaryContainer, "$mode, Vorhersage")
             assertContrast(4.5f, colors.onErrorContainer, colors.errorContainer, "$mode, Meldung")
+            assertContrast(4.5f, colors.onError, colors.error, "$mode, veraltetes Bild")
             assertContrast(4.5f, colors.inverseOnSurface, colors.inverseSurface, "$mode, Hinweis")
         }
     }
@@ -46,6 +47,8 @@ class ThemeTest {
             assertContrast(3f, colors.primaryContainer, colors.background, "$mode, Standort-Knopf auf der Karte")
             assertContrast(3f, colors.outline, colors.surface, "$mode, Balken einer Messung")
             assertContrast(3f, colors.secondary, colors.surface, "$mode, Balken einer Vorhersage")
+            assertContrast(3f, colors.tertiary, colors.surface, "$mode, Unterstreichung")
+            assertContrast(3f, colors.error, colors.errorContainer, "$mode, Warnsymbol und Rand einer Meldung")
         }
     }
 

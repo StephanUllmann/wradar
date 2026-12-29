@@ -372,6 +372,7 @@ def color_layer(layer, colors):
     else:
         color = colors["place" if re.search("city|town|country", name) else "label"]
         paint |= {"text-color": color, "text-halo-color": colors["halo"], "text-halo-width": 1.3, "text-halo-blur": 0.4}
+        # Das Flugzeug an Flughäfen ist dunkelgrau und ohne weißen Grund. Durchsichtig wäre es dunkel kaum zu sehen.
         if name.startswith("poi_"):
             paint["icon-opacity"] = colors["icon_opacity"]
 

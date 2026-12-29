@@ -4,7 +4,7 @@ Der Regen ist das Wichtigste auf dem Bildschirm. Alles andere bleibt ruhig und i
 
 ## Farben
 
-Flächen, Schrift und Karte kommen aus [Catppuccin](https://catppuccin.com/palette/), hell aus Latte und dunkel aus Mocha. Eigen ist nur das gedämpfte Violett im hellen Modus, „Veilchen“. Das Mauve von Latte läge zu nah am Violett, mit dem der DWD extremen Regen zeichnet.
+Flächen, Schrift und Karte kommen aus [Catppuccin](https://catppuccin.com/palette/), hell aus Latte und dunkel aus Mocha. Eigen sind das gedämpfte Violett im hellen Modus, „Veilchen“, die blassen Flächen der Meldungen und das etwas dunklere Blau der Unterstreichung im hellen Modus. Das Mauve von Latte läge zu nah am Violett, mit dem der DWD extremen Regen zeichnet.
 
 | Rolle | Hell | Dunkel | Rolle in Material |
 | --- | --- | --- | --- |
@@ -19,12 +19,15 @@ Flächen, Schrift und Karte kommen aus [Catppuccin](https://catppuccin.com/palet
 | Balken einer Vorhersage | `#6a55a6` | `#cba6f7` | `secondary` |
 | Zeitfeld bei einer Vorhersage | `#e4def3` | `#45475a` | `secondaryContainer` |
 | Griff des Reglers | `#4c4f69` | `#ffffff` | keine, siehe `RadarThumb` |
-| Unterstreichung von Links und „mm/h“ | `#7287fd` | `#b4befe` | `tertiary` |
-| Meldungen, veraltetes Bild | `#d20f39` | `#f38ba8` | `errorContainer` |
-| Schrift darauf | `#ffffff` | `#181825` | `onErrorContainer` |
+| Unterstreichung von Links und „mm/h“ | `#6a7ef0` | `#b4befe` | `tertiary` |
+| Zeitfeld bei einem veralteten Bild, Rand und Warnsymbol einer Meldung | `#d20f39` | `#f38ba8` | `error` |
+| Schrift im roten Zeitfeld | `#ffffff` | `#181825` | `onError` |
+| Fläche einer Meldung | `#ebe6f7` | `#2d2746` | `errorContainer` |
+| Schrift einer Meldung | `#4c4f69` | `#cdd6f4` | `onErrorContainer` |
 
-- Violett heißt Vorhersage oder „hier tippen“, nie Regen. Ob ein Bild Messung oder Vorhersage ist, steht immer auch als Wort da.
-- Rot heißt: Etwas stimmt nicht oder ist veraltet.
+- Kräftiges Violett heißt Vorhersage oder „hier tippen“, nie Regen. Ob ein Bild Messung oder Vorhersage ist, steht immer auch als Wort da.
+- Rot heißt: Etwas stimmt nicht oder ist veraltet. Eine volle rote Fläche hat nur das Zeitfeld eines veralteten Bildes, damit es niemand für aktuell hält.
+- Meldungen oben auf der Karte können lange stehen bleiben, etwa im Funkloch. Sie sind deshalb gedämpft violett, nur Rand und Warnsymbol sind rot.
 - Schrift hat mindestens 4,5:1 Kontrast, Symbole und Balken mindestens 3:1. `ThemeTest` rechnet das nach.
 - Radarbild und Legende behalten in beiden Modi die Farben des DWD.
 

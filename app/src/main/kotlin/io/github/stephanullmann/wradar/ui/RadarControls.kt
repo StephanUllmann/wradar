@@ -97,7 +97,8 @@ fun RadarControls(
             }
             if (radar.position != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onPlayPause, shape = RectangleShape) {
+                    // Von sich aus ist der Knopf nur 40 dp breit und hoch, mit einem Rand, der nicht zu ihm gehört.
+                    IconButton(onPlayPause, Modifier.size(48.dp), shape = RectangleShape) {
                         if (radar.playing) {
                             Icon(painterResource(R.drawable.ic_pause), stringResource(R.string.pause))
                         } else {
@@ -136,7 +137,7 @@ private fun RadarStatus(
         Surface(
             color =
                 when {
-                    outdated -> colors.errorContainer
+                    outdated -> colors.error
                     shown?.frame?.isForecast == true -> colors.secondaryContainer
                     else -> colors.surface
                 },
@@ -215,8 +216,9 @@ private fun RadarSlider(
     Slider(
         value = radar.frames.indexOf(position).toFloat(),
         onValueChange = { onTimeChosen(radar.frames[it.roundToInt()].time) },
+        // Für TalkBack reicht der Regler auf jeder Seite 10 dp weiter, als man sieht. Links läge er sonst über dem Knopf.
         modifier =
-            modifier.padding(start = 4.dp, end = 4.dp).semantics {
+            modifier.padding(start = 10.dp, end = 4.dp).semantics {
                 contentDescription = label
                 // Ohne diese Angabe läse TalkBack nur eine Prozentzahl vor.
                 stateDescription = value
