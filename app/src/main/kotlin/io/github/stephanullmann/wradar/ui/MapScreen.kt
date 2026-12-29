@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.FloatingActionButton
@@ -35,6 +36,9 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.fromHtml
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -45,6 +49,8 @@ import io.github.stephanullmann.wradar.R
 import io.github.stephanullmann.wradar.data.hasLocationPermission
 import io.github.stephanullmann.wradar.state.MapViewModel
 import kotlinx.coroutines.launch
+
+const val ATTRIBUTION_OPACITY = 0.82f
 
 @Composable
 fun MapScreen(viewModel: MapViewModel) {
@@ -90,7 +96,7 @@ fun MapScreen(viewModel: MapViewModel) {
 
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { SnackbarHost(snackbarHostState) { Notice(it.visuals.message) } },
         bottomBar = {
             RadarControls(
                 radar = radar,
@@ -125,11 +131,6 @@ fun MapScreen(viewModel: MapViewModel) {
             Modifier.fillMaxSize(),
         )
         Box(Modifier.fillMaxSize().padding(innerPadding)) {
-            // Rechts bleibt Platz für den Standort-Knopf.
-            Column(Modifier.align(Alignment.BottomStart).padding(start = 8.dp, end = 88.dp, top = 8.dp, bottom = 8.dp)) {
-                if (legendShown) RadarLegend(Modifier.weight(1f, fill = false).padding(bottom = 8.dp))
-                MapAttribution()
-            }
             Column(Modifier.align(Alignment.TopCenter)) {
                 if (!uiState.online) {
                     ProblemBanner(stringResource(R.string.offline))
@@ -138,7 +139,21 @@ fun MapScreen(viewModel: MapViewModel) {
                     if (radar.refreshFailed) ProblemBanner(stringResource(R.string.radar_failed))
                 }
             }
+            // Rechts bleibt Platz für den Standort-Knopf. Die Legende liegt über den Meldungen, sonst wären bei großer
+            // Schrift ihre ersten Zeilen verdeckt.
+            Column(Modifier.align(Alignment.BottomStart).padding(start = 8.dp, end = 88.dp, top = 8.dp, bottom = 8.dp)) {
+                if (legendShown) RadarLegend(Modifier.weight(1f, fill = false).padding(bottom = 8.dp))
+                MapAttribution()
+            }
         }
+    }
+}
+
+/** Eine Snackbar ohne Schatten. Die von Material lässt sich ihren nicht nehmen. */
+@Composable
+private fun Notice(text: String) {
+    Surface(Modifier.padding(12.dp).fillMaxWidth(), color = MaterialTheme.colorScheme.inverseSurface) {
+        Text(text, Modifier.padding(horizontal = 16.dp, vertical = 14.dp), style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -147,7 +162,6 @@ private fun ProblemBanner(text: String) {
     Surface(
         modifier = Modifier.padding(16.dp).semantics { liveRegion = LiveRegionMode.Polite },
         color = MaterialTheme.colorScheme.errorContainer,
-        shape = MaterialTheme.shapes.medium,
     ) {
         Text(text, Modifier.padding(16.dp))
     }
@@ -155,14 +169,17 @@ private fun ProblemBanner(text: String) {
 
 @Composable
 private fun MapAttribution() {
+    // Eigener, leerer Stil: Sonst färbt Material die Links ein und unterstreicht sie selbst.
+    val text = AnnotatedString.fromHtml(stringResource(R.string.map_attribution), TextLinkStyles(SpanStyle()))
     Surface(
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
-        shape = MaterialTheme.shapes.extraSmall,
+        color = MaterialTheme.colorScheme.surface.copy(alpha = ATTRIBUTION_OPACITY),
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
-        Text(
-            AnnotatedString.fromHtml(stringResource(R.string.map_attribution)),
+        UnderlinedText(
+            text,
+            MaterialTheme.typography.labelSmall,
             Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-            style = MaterialTheme.typography.labelSmall,
+            text.getLinkAnnotations(0, text.length).map { TextRange(it.start, it.end) },
         )
     }
 }

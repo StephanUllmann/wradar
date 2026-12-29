@@ -14,7 +14,7 @@ import kotlin.math.atan
 import kotlin.math.exp
 
 private const val RADAR_ID = "radar"
-private const val RADAR_OPACITY = 0.7f
+const val RADAR_OPACITY = 0.7f
 private const val EARTH_RADIUS_METERS = 6_378_137.0
 
 /** Legt das Radarbild unter die Beschriftung der Karte. Ohne Bild verschwindet es. */

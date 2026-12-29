@@ -9,8 +9,9 @@
     <string name="radar_failed">Vom Deutschen Wetterdienst kommt gerade kein neues Radarbild.</string>
     <string name="radar_loading">Regenradar wird geladen …</string>
     <string name="radar_none">Kein Regenradar</string>
-    <string name="radar_measurement">%1$s Uhr, Messung</string>
-    <string name="radar_forecast">%1$s Uhr, Vorhersage</string>
+    <string name="radar_time">%1$s Uhr</string>
+    <string name="radar_measurement">%1$s, Messung</string>
+    <string name="radar_forecast">%1$s, Vorhersage</string>
     <string name="radar_outdated">Veraltet: %1$s</string>
     <string name="radar_image_loading">%1$s, wird geladen …</string>
     <string name="radar_image_missing">%1$s, kein Bild</string>
