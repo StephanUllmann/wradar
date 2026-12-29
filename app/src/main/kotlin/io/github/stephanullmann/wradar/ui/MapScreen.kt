@@ -5,6 +5,7 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -41,9 +42,12 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.stephanullmann.wradar.R
+import io.github.stephanullmann.wradar.data.RadarImage
 import io.github.stephanullmann.wradar.data.hasLocationPermission
 import io.github.stephanullmann.wradar.state.MapViewModel
 import kotlinx.coroutines.launch
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 @Composable
 fun MapScreen(viewModel: MapViewModel) {
@@ -100,27 +104,29 @@ fun MapScreen(viewModel: MapViewModel) {
             }
         },
     ) { innerPadding ->
-        EmbeddedMap(uiState.viewport, viewModel, Modifier.fillMaxSize())
+        EmbeddedMap(uiState.viewport, uiState.radar, viewModel, Modifier.fillMaxSize())
         Box(Modifier.fillMaxSize().padding(innerPadding)) {
-            val problem =
-                when {
-                    !uiState.online -> R.string.offline
-                    uiState.mapFailed -> R.string.map_failed
-                    else -> null
+            Column(Modifier.align(Alignment.TopCenter)) {
+                if (!uiState.online) {
+                    ProblemBanner(stringResource(R.string.offline))
+                } else {
+                    if (uiState.mapFailed) ProblemBanner(stringResource(R.string.map_failed))
+                    if (uiState.radarFailed) ProblemBanner(stringResource(R.string.radar_failed))
                 }
-            if (problem != null) ProblemBanner(stringResource(problem), Modifier.align(Alignment.TopCenter))
-            MapAttribution(Modifier.align(Alignment.BottomStart))
+            }
+            // Rechts bleibt Platz für den Standort-Knopf.
+            Column(Modifier.align(Alignment.BottomStart).padding(start = 8.dp, end = 88.dp, bottom = 8.dp)) {
+                uiState.radar?.let { RadarTime(it, uiState.radarOutdated) }
+                MapAttribution()
+            }
         }
     }
 }
 
 @Composable
-private fun ProblemBanner(
-    text: String,
-    modifier: Modifier = Modifier,
-) {
+private fun ProblemBanner(text: String) {
     Surface(
-        modifier = modifier.padding(16.dp).semantics { liveRegion = LiveRegionMode.Polite },
+        modifier = Modifier.padding(16.dp).semantics { liveRegion = LiveRegionMode.Polite },
         color = MaterialTheme.colorScheme.errorContainer,
         shape = MaterialTheme.shapes.medium,
     ) {
@@ -129,10 +135,30 @@ private fun ProblemBanner(
 }
 
 @Composable
-private fun MapAttribution(modifier: Modifier = Modifier) {
+private fun RadarTime(
+    radar: RadarImage,
+    outdated: Boolean,
+) {
+    val colors = MaterialTheme.colorScheme
     Surface(
-        // Rechts bleibt Platz für den Standort-Knopf.
-        modifier = modifier.padding(start = 8.dp, end = 88.dp, bottom = 8.dp),
+        modifier = Modifier.padding(bottom = 8.dp),
+        color = if (outdated) colors.errorContainer else colors.surface,
+        shape = MaterialTheme.shapes.small,
+    ) {
+        // Ein veraltetes Bild kann von gestern sein, deshalb steht dann das Datum dabei.
+        val pattern = if (outdated) "dd.MM., HH:mm" else "HH:mm"
+        val time = DateTimeFormatter.ofPattern(pattern).withZone(ZoneId.systemDefault()).format(radar.time)
+        Text(
+            stringResource(if (outdated) R.string.radar_outdated else R.string.radar_time, time),
+            Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            style = MaterialTheme.typography.titleMedium,
+        )
+    }
+}
+
+@Composable
+private fun MapAttribution() {
+    Surface(
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
         shape = MaterialTheme.shapes.extraSmall,
     ) {

@@ -1,5 +1,6 @@
 package io.github.stephanullmann.wradar.ui
 
+import android.graphics.BitmapFactory
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -17,8 +18,11 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
 import io.github.stephanullmann.wradar.R
 import io.github.stephanullmann.wradar.data.Position
+import io.github.stephanullmann.wradar.data.RadarImage
 import io.github.stephanullmann.wradar.state.MapViewModel
 import io.github.stephanullmann.wradar.state.Viewport
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -29,8 +33,11 @@ import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE
 import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.Style
+import org.maplibre.android.offline.OfflineManager
 
 private const val STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
+private const val MAP_CACHE_BYTES = 200L * 1024 * 1024
 private const val VISIBLE_WIDTH_METERS = 100_000.0
 private val GERMANY = LatLngBounds.from(latNorth = 55.1, lonEast = 15.1, latSouth = 47.2, lonWest = 5.8)
 
@@ -38,11 +45,13 @@ private val GERMANY = LatLngBounds.from(latNorth = 55.1, lonEast = 15.1, latSout
 @Composable
 fun EmbeddedMap(
     viewport: Viewport,
+    radar: RadarImage?,
     viewModel: MapViewModel,
     modifier: Modifier = Modifier,
 ) {
     val mapView = rememberMapView()
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
+    var style by remember { mutableStateOf<Style?>(null) }
     var size by remember { mutableStateOf(IntSize.Zero) }
     var shownViewport by remember { mutableStateOf<Viewport?>(null) }
 
@@ -60,9 +69,20 @@ fun EmbeddedMap(
             loadedMap.addOnCameraIdleListener {
                 loadedMap.cameraPosition.let { viewModel.onCameraIdle(it.center(), it.zoom) }
             }
-            loadedMap.setStyle(STYLE_URL)
+            loadedMap.setStyle(STYLE_URL) {
+                it.useGermanNames()
+                style = it
+            }
             map = loadedMap
         }
+    }
+
+    LaunchedEffect(style, radar) {
+        val currentStyle = style ?: return@LaunchedEffect
+        val bitmap =
+            radar?.png?.let { withContext(Dispatchers.Default) { BitmapFactory.decodeByteArray(it, 0, it.size) } }
+        currentStyle.showRadar(bitmap)
+        if (radar != null && bitmap == null) viewModel.onRadarUnreadable()
     }
 
     LaunchedEffect(map, size, viewport) {
@@ -110,6 +130,8 @@ private fun rememberMapView(): MapView {
             MapLibre.getInstance(context)
             // MapLibre protokolliert sonst die Adressen der Kartenkacheln, und die verraten den Standort.
             Logger.setVerbosity(Logger.NONE)
+            // MapLibre merkt sich die Grenze nicht und beginnt nach jedem Start wieder bei 50 MB.
+            OfflineManager.getInstance(context).setMaximumAmbientCacheSize(MAP_CACHE_BYTES, null)
             val options =
                 MapLibreMapOptions
                     .createFromAttributes(context)
@@ -138,6 +160,6 @@ private fun rememberMapView(): MapView {
     return mapView
 }
 
-private fun Position.toLatLng() = LatLng(latitude, longitude)
+fun Position.toLatLng() = LatLng(latitude, longitude)
 
 private fun CameraPosition.center() = checkNotNull(target).let { Position(it.latitude, it.longitude) }

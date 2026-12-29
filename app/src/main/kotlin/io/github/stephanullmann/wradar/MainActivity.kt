@@ -12,6 +12,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.stephanullmann.wradar.data.LocationRepository
 import io.github.stephanullmann.wradar.data.NetworkRepository
+import io.github.stephanullmann.wradar.data.RadarRepository
 import io.github.stephanullmann.wradar.state.MapViewModel
 import io.github.stephanullmann.wradar.ui.MapScreen
 
@@ -24,6 +25,7 @@ class MainActivity : ComponentActivity() {
                 MapViewModel(
                     positions = LocationRepository(applicationContext).positions(),
                     online = NetworkRepository(applicationContext).online,
+                    loadRadar = RadarRepository()::newestMeasurement,
                 )
             }
         }
