@@ -80,8 +80,8 @@ class RadarRepository(
         }
 
     private fun HttpURLConnection.readPng(): ByteArray? {
-        connectTimeout = TIMEOUT_MS
-        readTimeout = TIMEOUT_MS
+        connectTimeout = CONNECT_TIMEOUT_MS
+        readTimeout = READ_TIMEOUT_MS
         if (responseCode != HttpURLConnection.HTTP_OK) throw RadarUnavailableException("HTTP $responseCode")
         // Eine Warnung heißt: Der Server hat einen anderen Zeitpunkt genommen als den verlangten.
         getHeaderField("Warning")?.let { throw RadarUnavailableException(it) }
@@ -97,7 +97,10 @@ class RadarRepository(
     private companion object {
         val STEP: Duration = Duration.ofMinutes(5)
         const val MAX_REQUESTS = 6L
-        const val TIMEOUT_MS = 15_000
+        const val CONNECT_TIMEOUT_MS = 15_000
+
+        /** Unter Last braucht der DWD schon einmal über 20 Sekunden für ein Bild. */
+        const val READ_TIMEOUT_MS = 45_000
         const val UNKNOWN_TIME = "InvalidDimensionValue"
 
         /**

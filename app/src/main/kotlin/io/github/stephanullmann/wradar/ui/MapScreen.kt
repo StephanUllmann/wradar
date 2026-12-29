@@ -42,7 +42,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.stephanullmann.wradar.R
-import io.github.stephanullmann.wradar.data.RadarImage
 import io.github.stephanullmann.wradar.data.hasLocationPermission
 import io.github.stephanullmann.wradar.state.MapViewModel
 import kotlinx.coroutines.launch
@@ -116,7 +115,21 @@ fun MapScreen(viewModel: MapViewModel) {
             }
             // Rechts bleibt Platz für den Standort-Knopf.
             Column(Modifier.align(Alignment.BottomStart).padding(start = 8.dp, end = 88.dp, bottom = 8.dp)) {
-                uiState.radar?.let { RadarTime(it, uiState.radarOutdated) }
+                val radar = uiState.radar
+                if (radar != null) {
+                    // Ein veraltetes Bild kann von gestern sein, deshalb steht dann das Datum dabei.
+                    val (text, pattern) =
+                        if (uiState.radarOutdated) {
+                            R.string.radar_outdated to "dd.MM., HH:mm"
+                        } else {
+                            R.string.radar_time to "HH:mm"
+                        }
+                    val time = DateTimeFormatter.ofPattern(pattern).withZone(ZoneId.systemDefault()).format(radar.time)
+                    RadarStatus(stringResource(text, time), uiState.radarOutdated)
+                } else if (uiState.online && !uiState.radarFailed) {
+                    // Eine Karte ohne Radar sähe sonst nach „kein Regen“ aus.
+                    RadarStatus(stringResource(R.string.radar_loading))
+                }
                 MapAttribution()
             }
         }
@@ -135,21 +148,18 @@ private fun ProblemBanner(text: String) {
 }
 
 @Composable
-private fun RadarTime(
-    radar: RadarImage,
-    outdated: Boolean,
+private fun RadarStatus(
+    text: String,
+    warning: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.padding(bottom = 8.dp),
-        color = if (outdated) colors.errorContainer else colors.surface,
+        color = if (warning) colors.errorContainer else colors.surface,
         shape = MaterialTheme.shapes.small,
     ) {
-        // Ein veraltetes Bild kann von gestern sein, deshalb steht dann das Datum dabei.
-        val pattern = if (outdated) "dd.MM., HH:mm" else "HH:mm"
-        val time = DateTimeFormatter.ofPattern(pattern).withZone(ZoneId.systemDefault()).format(radar.time)
         Text(
-            stringResource(if (outdated) R.string.radar_outdated else R.string.radar_time, time),
+            text,
             Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
             style = MaterialTheme.typography.titleMedium,
         )

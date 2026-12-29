@@ -7,6 +7,7 @@
     <string name="offline">Keine Internetverbindung. Die Karte ist möglicherweise unvollständig, und es gibt kein neues Radarbild.</string>
     <string name="map_failed">Die Karte lässt sich gerade nicht laden.</string>
     <string name="radar_failed">Vom Deutschen Wetterdienst kommt gerade kein neues Radarbild.</string>
+    <string name="radar_loading">Regenradar wird geladen …</string>
     <string name="radar_time">Regenradar von %1$s Uhr</string>
     <string name="radar_outdated">Veraltetes Regenradar vom %1$s Uhr</string>
     <string name="map_description">Karte. Mit zwei Fingern verschieben oder zoomen.</string>
