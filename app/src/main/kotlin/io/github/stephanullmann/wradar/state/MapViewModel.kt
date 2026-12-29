@@ -97,7 +97,9 @@ class MapViewModel(
             val now = arrival?.timeAt(elapsedMillis()) ?: return
             // Im selben Augenblick kann schon eine neue Messung angekommen sein.
             mutableRadar.update { if (it.arrival === arrival) it.copy(now = now) else it }
-            val untilOutdated = Duration.between(now, arrival.run + RadarState.OUTDATED_AFTER).toMillis()
+            // Aufgerundet, sonst endet das Warten Bruchteile einer Millisekunde zu früh und beginnt noch einmal.
+            val untilOutdated =
+                Duration.between(now, arrival.run + RadarState.OUTDATED_AFTER).plusNanos(999_999).toMillis()
             delay(if (untilOutdated in 1..<CLOCK_INTERVAL_MS) untilOutdated else CLOCK_INTERVAL_MS)
         }
     }

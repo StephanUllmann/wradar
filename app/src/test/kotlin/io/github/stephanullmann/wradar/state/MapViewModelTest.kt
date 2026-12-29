@@ -31,6 +31,7 @@ import java.net.SocketTimeoutException
 import java.nio.file.Files
 import java.time.Instant
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.microseconds
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -343,6 +344,16 @@ class MapViewModelTest {
             advanceTimeBy(9.minutes)
             assertFalse(radar.outdated)
             advanceTimeBy(1.milliseconds)
+            assertTrue(radar.outdated)
+        }
+    }
+
+    @Test
+    fun `an image becomes outdated on time although the clock of the weather service has fractions of milliseconds`() {
+        radarSource = { measurement(age = 6.minutes + 700.microseconds) }
+        runObserving {
+            radarSource = { throw IOException() }
+            advanceTimeBy(9.minutes + 1.milliseconds)
             assertTrue(radar.outdated)
         }
     }
