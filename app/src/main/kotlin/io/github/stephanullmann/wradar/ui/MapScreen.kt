@@ -59,7 +59,11 @@ fun MapScreen(viewModel: MapViewModel) {
     val askOnTap =
         rememberLauncherForActivityResult(RequestPermission()) { granted ->
             permissionGranted = granted
-            if (!granted) scope.launch { snackbarHostState.showSnackbar(locationDenied) }
+            if (granted) {
+                viewModel.followLocation()
+            } else {
+                scope.launch { snackbarHostState.showSnackbar(locationDenied) }
+            }
         }
 
     // Nach einer Ablehnung fragt die App nicht von selbst noch einmal, erst wieder über den Standort-Knopf.
@@ -85,10 +89,9 @@ fun MapScreen(viewModel: MapViewModel) {
         floatingActionButton = {
             FloatingActionButton(
                 onClick = {
-                    val positionKnown = viewModel.followLocation()
                     if (!context.hasLocationPermission()) {
                         askOnTap.launch(ACCESS_COARSE_LOCATION)
-                    } else if (!positionKnown) {
+                    } else if (!viewModel.followLocation()) {
                         scope.launch { snackbarHostState.showSnackbar(locationUnknown) }
                     }
                 },

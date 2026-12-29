@@ -67,7 +67,7 @@ fun EmbeddedMap(
 
     LaunchedEffect(map, size, viewport) {
         val currentMap = map
-        if (currentMap == null || size == IntSize.Zero) return@LaunchedEffect
+        if (currentMap == null || size.width == 0 || size.height == 0) return@LaunchedEffect
         val previousViewport = shownViewport
         shownViewport = viewport
 
