@@ -171,13 +171,14 @@ val vulnerabilityScan =
     }
 
 tasks.withType<Test>().configureEach {
-    // MapPackageTest, MapStyleTest und WeatherPlacesTest lesen diese Dateien direkt; ohne Angabe überspringt Gradle die Tests aus dem Cache.
+    // MapPackageTest, MapStyleTest, RadarCleanupTest und WeatherPlacesTest lesen diese Dateien direkt; ohne Angabe überspringt Gradle die Tests aus dem Cache.
     inputs.files(
         layout.projectDirectory.files(
             "map-package.properties",
             "src/main/assets/map/style.json",
             "src/main/assets/map/style-dark.json",
             "src/main/assets/map/sprites/ofm.json",
+            "src/main/assets/radar/germany.txt",
             "src/main/assets/weather/places.txt",
             "src/main/res/values/colors.xml",
             "src/main/res/values-night/colors.xml",

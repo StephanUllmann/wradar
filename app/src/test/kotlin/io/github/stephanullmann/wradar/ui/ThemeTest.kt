@@ -68,6 +68,20 @@ class ThemeTest {
     }
 
     @Test
+    fun `missing data stands out on the map and is no rain colour`() {
+        for ((mode, colors) in schemes) {
+            val stripe = colors.noData.copy(alpha = RADAR_OPACITY).compositeOver(colors.background)
+            // Weniger als bei Symbolen, denn die Streifen sollen schwächer sein als Regen.
+            assertContrast(2.5f, stripe, colors.background, "$mode, Schraffur")
+            // Neutral: Rot, Grün und Blau liegen nah beieinander. Bei jeder Regenfarbe sind sie weit auseinander.
+            assertTrue(mode, spread(colors.noData) < 0.35f)
+            assertTrue(RAIN_CLASSES.all { spread(Color(it.color)) > 0.5f })
+        }
+    }
+
+    private fun spread(color: Color) = listOf(color.red, color.green, color.blue).run { max() - min() }
+
+    @Test
     fun `no role keeps the purple of Material`() {
         for ((colors, material) in listOf(LightColors to lightColorScheme(), DarkColors to darkColorScheme())) {
             val roles = ColorScheme::class.java.methods.filter { it.name.startsWith("get") && it.returnType == Long::class.java }

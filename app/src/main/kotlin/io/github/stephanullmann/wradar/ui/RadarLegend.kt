@@ -1,20 +1,27 @@
 package io.github.stephanullmann.wradar.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -49,8 +56,8 @@ val RAIN_CLASSES =
         RainClass(150.0, 0xFF0000FE),
     )
 
-/** Der DWD zeichnet Flächen ohne Radar in diesem Grau mit 30 % Deckkraft. */
-const val NO_DATA_COLOR = 0x4D7D7D7D
+/** Die Streifen, wo in Deutschland Daten fehlen: neutral, damit sie nicht wie Regen aussehen. */
+val ColorScheme.noData get() = onSurfaceVariant
 
 @Composable
 fun RadarLegend(modifier: Modifier = Modifier) {
@@ -67,7 +74,7 @@ fun RadarLegend(modifier: Modifier = Modifier) {
                 val from = number.format(rainClass.from)
                 val next = RAIN_CLASSES.getOrNull(index + 1)
                 LegendRow(
-                    Color(rainClass.color),
+                    Modifier.background(Color(rainClass.color)),
                     if (next == null) {
                         stringResource(R.string.legend_from, from)
                     } else {
@@ -75,25 +82,39 @@ fun RadarLegend(modifier: Modifier = Modifier) {
                     },
                 )
             }
-            // So blass wie auf der Karte und deshalb mit Rand.
-            val noData = Color(NO_DATA_COLOR).let { it.copy(alpha = it.alpha * RADAR_OPACITY) }
+            // Schraffiert wie auf der Karte und deshalb mit Rand.
             LegendRow(
-                noData.compositeOver(colors.background),
+                Modifier
+                    .background(colors.background)
+                    .background(stripes(colors.noData.copy(alpha = RADAR_OPACITY), period = with(LocalDensity.current) { 4.dp.toPx() }))
+                    .border(1.dp, colors.outline),
                 stringResource(R.string.legend_no_data),
-                BorderStroke(1.dp, colors.outline),
             )
         }
     }
 }
 
+/** Schräge Streifen in der Richtung und mit dem Anteil von cleanRadar. */
+private fun stripes(
+    color: Color,
+    period: Float,
+) = Brush.linearGradient(
+    0f to color,
+    1 / 3f to color,
+    1 / 3f to Color.Transparent,
+    1f to Color.Transparent,
+    start = Offset.Zero,
+    end = Offset(period, period),
+    tileMode = TileMode.Repeated,
+)
+
 @Composable
 private fun LegendRow(
-    color: Color,
+    field: Modifier,
     text: String,
-    border: BorderStroke? = null,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Surface(Modifier.size(20.dp), color = color, border = border) {}
+        Box(Modifier.size(20.dp).then(field))
         Text(text, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodyMedium)
     }
 }

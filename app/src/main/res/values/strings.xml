@@ -25,7 +25,7 @@
     <string name="legend_title">Niederschlag in mm/h</string>
     <string name="legend_range">%1$s – %2$s</string>
     <string name="legend_from">ab %1$s</string>
-    <string name="legend_no_data">Hier misst kein Radar</string>
+    <string name="legend_no_data">Keine Daten</string>
     <string name="marker_new_title">Neue Markierung</string>
     <string name="marker_rename_title">Markierung umbenennen</string>
     <string name="marker_delete_title">Markierung löschen?</string>
