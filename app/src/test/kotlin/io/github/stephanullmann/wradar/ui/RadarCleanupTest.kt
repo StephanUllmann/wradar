@@ -133,8 +133,20 @@ class RadarCleanupTest {
     @Test
     fun `extreme rain and unknown colours stay even next to the line`() {
         val extreme = RAIN_CLASSES.map { it.color.toInt() }
-        // Zwei fremde Farben und Grau in einer anderen Deckkraft.
-        val unknown = listOf(0xFF8B4513.toInt(), 0xFFFF69B4.toInt(), 0x807E7E7E.toInt())
+        // Fremde Farben (auch in Verlängerung von Regen und Linie, durchscheinend violett, anderes Grau und Zweifarb-Mischungen).
+        val unknown =
+            listOf(
+                0xFF8B4513.toInt(),
+                0xFFFF69B4.toInt(),
+                0x807E7E7E.toInt(),
+                0x807E7D7E.toInt(),
+                0xB3501050.toInt(),
+                0xFFB40064.toInt(),
+                0xFFE10028.toInt(),
+                0xFF1C00B1.toInt(),
+                0xFFFF00FF.toInt(),
+                0xFFAD0051.toInt(),
+            )
         for (color in extreme + unknown) {
             val center = indexOf(51.0, 10.0)
             val image = IntArray(WIDTH * HEIGHT)
@@ -146,13 +158,53 @@ class RadarCleanupTest {
         }
     }
 
-    /** Eine neue Farbe für extremen Regen könnte zufällig zwischen einer alten und der Linie liegen. */
+    /** Eine neue Farbe für extremen Regen oder eine Mischung zweier Regenfarben könnte der Linie ähneln. */
     @Test
     fun `an unknown colour that resembles the line stays away from it`() {
-        val color = 0xFFD000A2.toInt()
+        for (color in listOf(0xFFD000A2.toInt(), 0xFFA7598B.toInt())) {
+            val image = IntArray(WIDTH * HEIGHT)
+            square(indexOf(51.0, 10.0), 5).forEach { image[it] = color }
+            assertArrayEquals(color.toHexString(), image, cleaned(image))
+        }
+    }
+
+    @Test
+    fun `almost pure line does not invent rain and rounded grey is still cleaned`() {
+        val center = indexOf(51.0, 10.0)
         val image = IntArray(WIDTH * HEIGHT)
-        square(indexOf(51.0, 10.0), 5).forEach { image[it] = color }
-        assertArrayEquals(image, cleaned(image))
+        // 97 % Linie auf #CC0098: gilt als reine Linie statt geratener Regen.
+        image[center] = 0xFFFA00FC.toInt()
+        // Leicht anders gerundetes Grau ohne Daten (z. B. nach Premultiply auf einem anderen Gerät).
+        image[center + 1] = 0x4D7D7D7D
+        image[center + 2] = 0x4C7C7C7C
+        val result = cleaned(image)
+        assertTrue(listOf(center, center + 1, center + 2).all { result[it] == 0 || result[it] == HATCH })
+    }
+
+    @Test
+    fun `a gap surrounded by rain keeps the rain and stripes only the gap`() {
+        val center = indexOf(51.0, 10.0)
+        val rainColor = RAIN_CLASSES[12].color.toInt() // #CC0098
+        val image = IntArray(WIDTH * HEIGHT)
+        square(center, 25).forEach { image[it] = rainColor }
+        // Datenlücke im Regen: innen Grau, darum Linie (teils über Regen gemischt).
+        square(center, 21).forEach { image[it] = 0xFFE300CC.toInt() } // 50 % Linie + 50 % #CC0098
+        square(center, 20).forEach { image[it] = LINE }
+        square(center, 19).forEach { image[it] = 0x61A359A3 }
+        square(center, 18).forEach { image[it] = GREY }
+        val result = cleaned(image)
+        assertEquals(setOf(0, HATCH, rainColor), result.toSet())
+        assertTrue(square(center, 25).filterNot { it in square(center, 20) }.all { result[it] == rainColor })
+        assertTrue(square(center, 18).any { result[it] == HATCH })
+    }
+
+    @Test
+    fun `a line pixel at the right edge does not affect the left edge of the next row`() {
+        val image = IntArray(WIDTH * HEIGHT)
+        image[WIDTH - 1] = LINE
+        image[WIDTH] = 0xFFD000A2.toInt()
+        val result = cleaned(image)
+        assertEquals(0xFFD000A2.toInt(), result[WIDTH])
     }
 
     @Test

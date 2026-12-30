@@ -6,9 +6,14 @@ import kotlin.math.abs
 
 /** So zeichnet der DWD Flächen ohne Daten: das Grau #7D7D7D mit 30 % Deckkraft, nach dem Runden im fertigen Bild. */
 private const val NO_DATA = 0x4D7E7E7E
+private const val NO_DATA_ALPHA = (NO_DATA ushr 24) / 255f
+private const val NO_DATA_PREMUL = (NO_DATA and 0xFF) * NO_DATA_ALPHA
 
 /** Die Linie, die der DWD um die Daten zieht. */
 private const val LINE = 0xFFFB00FF.toInt()
+private const val LINE_RED = LINE shr 16 and 0xFF
+private const val LINE_GREEN = LINE shr 8 and 0xFF
+private const val LINE_BLUE = LINE and 0xFF
 
 /** Ab diesem Anteil der Linienfarbe gehört ein Bildpunkt zur Linie selbst, darunter ist er höchstens ihr weicher Rand. */
 private const val LINE_CORE = 0.5f
@@ -16,8 +21,8 @@ private const val LINE_CORE = 0.5f
 /** Fast reine Linie. Die Regenfarbe darunter ginge im Runden unter und wäre geraten. */
 private const val LINE_ONLY = 0.95f
 
-/** So weit darf eine Mischfarbe von der errechneten abweichen. In echten Bildern ist es weniger als 1. */
-private const val MIX_TOLERANCE = 3f
+/** So weit darf eine Mischfarbe von der errechneten abweichen. In echten Bildern ist es weniger als 1,3. */
+private const val MIX_TOLERANCE = 2.5f
 
 /** Wie viel von der Linie in einem Bildpunkt steckt und welche Regenfarbe darunter liegt, falls es eine gibt. */
 private class LineMix(
@@ -32,7 +37,7 @@ fun readGermany(input: InputStream): BooleanArray {
     val germany = BooleanArray(RadarBounds.WIDTH * RadarBounds.HEIGHT)
     input.bufferedReader().useLines { lines ->
         lines.forEachIndexed { row, line ->
-            line.split(" ").filter { it.isNotEmpty() }.map { row * RadarBounds.WIDTH + it.toInt() }.chunked(2) { (from, until) ->
+            line.split(" ").filter { it.isNotEmpty() }.map { row * RadarBounds.WIDTH + it.toInt() }.chunked(2).forEach { (from, until) ->
                 germany.fill(true, from, until)
             }
         }
@@ -69,7 +74,11 @@ fun cleanRadar(
     fun isCore(index: Int) = mixes[index].let { it != null && it.share >= LINE_CORE }
     for ((index, mix) in mixes) {
         // Extremer Regen ähnelt der Linie. Eine Mischfarbe zählt deshalb nur direkt an ihr.
-        val onLine = (-1..1).any { row -> (-1..1).any { column -> isCore(index + row * RadarBounds.WIDTH + column) } }
+        val x = index % RadarBounds.WIDTH
+        val onLine =
+            (-1..1).any { row ->
+                (-1..1).any { column -> x + column in 0..<RadarBounds.WIDTH && isCore(index + row * RadarBounds.WIDTH + column) }
+            }
         if (onLine) pixels[index] = mix.rain ?: noData(index)
     }
 }
@@ -84,9 +93,31 @@ private fun lineMix(color: Int): LineMix? {
     val green = color shr 8 and 0xFF
     val blue = color and 0xFF
     val alpha = color ushr 24
-    // Regen deckt immer. Unter einem durchscheinenden Bildpunkt liegt also höchstens Grau.
+    // Regen deckt immer. Unter einem durchscheinenden Bildpunkt liegt also nur Durchsichtiges oder das Grau ohne Daten.
     if (alpha < 255) {
-        return if (abs(red - blue) <= 10 && green < minOf(red, blue)) LineMix(alpha / 255f, rain = null) else null
+        val opacity = alpha / 255f
+        val premulRed = red * opacity
+        val premulGreen = green * opacity
+        val premulBlue = blue * opacity
+        val overClear =
+            maxOf(
+                abs(premulRed - opacity * LINE_RED),
+                abs(premulGreen - opacity * LINE_GREEN),
+                abs(premulBlue - opacity * LINE_BLUE),
+            )
+        val overGreyShare = ((opacity - NO_DATA_ALPHA) / (1f - NO_DATA_ALPHA)).coerceIn(0f, 1f)
+        val greyPart = (1f - overGreyShare) * NO_DATA_PREMUL
+        val overGrey =
+            maxOf(
+                abs(premulRed - (overGreyShare * LINE_RED + greyPart)),
+                abs(premulGreen - (overGreyShare * LINE_GREEN + greyPart)),
+                abs(premulBlue - (overGreyShare * LINE_BLUE + greyPart)),
+            )
+        return when {
+            overClear < MIX_TOLERANCE && overClear <= overGrey -> LineMix(opacity, rain = null)
+            opacity >= NO_DATA_ALPHA - 0.02f && overGrey < MIX_TOLERANCE -> LineMix(overGreyShare, rain = null)
+            else -> null
+        }
     }
     var best: LineMix? = null
     var bestError = MIX_TOLERANCE
@@ -94,12 +125,15 @@ private fun lineMix(color: Int): LineMix? {
         val rainRed = rain shr 16 and 0xFF
         val rainGreen = rain shr 8 and 0xFF
         val rainBlue = rain and 0xFF
-        val toRed = (LINE shr 16 and 0xFF) - rainRed
-        val toGreen = (LINE shr 8 and 0xFF) - rainGreen
-        val toBlue = (LINE and 0xFF) - rainBlue
-        val share =
+        val toRed = LINE_RED - rainRed
+        val toGreen = LINE_GREEN - rainGreen
+        val toBlue = LINE_BLUE - rainBlue
+        val rawShare =
             ((red - rainRed) * toRed + (green - rainGreen) * toGreen + (blue - rainBlue) * toBlue).toFloat() /
                 (toRed * toRed + toGreen * toGreen + toBlue * toBlue)
+        // Nur echte Mischungen zwischen Regenfarbe und Linie zählen, keine Verlängerung über die Regenfarbe hinaus.
+        if (rawShare <= 0f) continue
+        val share = rawShare.coerceAtMost(1f)
         val error =
             maxOf(
                 abs(rainRed + share * toRed - red),

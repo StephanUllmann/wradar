@@ -187,7 +187,10 @@ private suspend fun decode(
                     decoder.isMutableRequired = true
                 }
             // Auf eine andere Größe passt der Umriss Deutschlands nicht.
-            if (bitmap.width != RadarBounds.WIDTH || bitmap.height != RadarBounds.HEIGHT) return@withContext null
+            if (bitmap.width != RadarBounds.WIDTH || bitmap.height != RadarBounds.HEIGHT) {
+                bitmap.recycle()
+                return@withContext null
+            }
             val pixels = IntArray(bitmap.width * bitmap.height)
             bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
             cleanRadar(pixels, germany, hatch)
