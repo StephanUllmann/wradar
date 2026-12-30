@@ -12,7 +12,7 @@ Flächen, Schrift und Karte kommen aus [Catppuccin](https://catppuccin.com/palet
 | Grund der Karte, Fenster, Startbildschirm | `#eff1f5` | `#1e1e2e` | `background` |
 | Trennlinie über der Leiste, Rand der Legende | `#bcc0cc` | `#45475a` | `outlineVariant` |
 | Schrift | `#4c4f69` | `#cdd6f4` | `onSurface` |
-| Leisere Schrift | `#5c5f77` | `#a6adc8` | `onSurfaceVariant` |
+| Leisere Schrift, Schraffur für fehlende Daten | `#5c5f77` | `#a6adc8` | `onSurfaceVariant` |
 | Standort-Knopf | `#4a3a7c` | `#cba6f7` | `primaryContainer` |
 | Symbol darauf | `#ffffff` | `#1c1733` | `onPrimaryContainer` |
 | Ausgewählte Markierung, Schrift der Knöpfe in Feldern und Dialogen | `#4a3a7c` | `#cba6f7` | `primary` |
@@ -29,8 +29,8 @@ Flächen, Schrift und Karte kommen aus [Catppuccin](https://catppuccin.com/palet
 - Kräftiges Violett heißt Vorhersage oder „hier tippen“, nie Regen. Ob ein Bild Messung oder Vorhersage ist, steht immer auch als Wort da.
 - Rot heißt: Etwas stimmt nicht oder ist veraltet. Eine volle rote Fläche hat nur das Zeitfeld eines veralteten Bildes, damit es niemand für aktuell hält.
 - Meldungen oben auf der Karte können lange stehen bleiben, etwa im Funkloch. Sie sind deshalb gedämpft violett, nur Rand und Warnsymbol sind rot.
-- Schrift hat mindestens 4,5:1 Kontrast, Symbole und Balken mindestens 3:1. `ThemeTest` rechnet das nach.
-- Radarbild und Legende behalten in beiden Modi die Farben des DWD.
+- Schrift hat mindestens 4,5:1 Kontrast, Symbole und Balken mindestens 3:1, die Schraffur mindestens 2,5:1. `ThemeTest` rechnet das nach.
+- Der Regen behält auf der Karte und in der Legende in beiden Modi die Farben des DWD.
 
 Die Farben der Bedienelemente stehen in `ui/Theme.kt`. Was Android schon vor dem Start der App braucht, steht in `res/values` und `res/values-night`.
 
@@ -41,6 +41,8 @@ Beide Stile entstehen aus demselben Original mit den Farbtabellen `LIGHT` und `D
 - Keine Linie ist gelb, orange oder rot, denn das sähe aus wie starker Regen. Autobahnen sind grau, übrige Straßen im hellen Stil weiß, im dunklen dunkelgrau.
 - Orte, Straßennummern und Sehenswürdigkeiten haben fertige Symbole auf weißem Grund. Im dunklen Stil sind sie halb durchsichtig, damit sie nicht blenden.
 - Die Beschriftung ist Noto Sans.
+- Vom Radarbild des DWD bleibt nur der Regen. Die Linie um die Daten und das Grau dahinter entfernt `ui/RadarCleanup.kt`.
+- Fehlen in Deutschland oder bis 15 km dahinter Daten, liegen dort schräge Streifen. Sie steigen nach rechts an und bedecken ein Drittel der Fläche, mit derselben Deckkraft wie der Regen (70 %). So sieht man sie in beiden Modi, sie fallen aber weniger auf als Regen und verdecken die Karte nicht. Ihre Farbe ist neutral, eine Regenfarbe wäre ein Messwert. Sie sind Teil des Radarbilds und wachsen beim Hineinzoomen mit. Die Legende zeigt dasselbe Muster als „Keine Daten“.
 - Eigene Markierungen sind eckige Schilder in den Farben von Fläche und Schrift, mit halbfettem Namen darunter. So sieht keine wie ein Messwert aus. Die ausgewählte ist größer und voll violett, man erkennt sie also nicht nur an der Farbe. Sie liegen über Radarbild und Beschriftung. Wird es eng, fällt der Name weg, nie das Schild.
 
 ## Schrift

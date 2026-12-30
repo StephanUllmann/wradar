@@ -23,6 +23,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
 import io.github.stephanullmann.wradar.R
 import io.github.stephanullmann.wradar.data.Position
+import io.github.stephanullmann.wradar.data.RadarBounds
 import io.github.stephanullmann.wradar.state.MapViewModel
 import io.github.stephanullmann.wradar.state.MarkerState
 import io.github.stephanullmann.wradar.state.Viewport
@@ -100,6 +101,7 @@ fun EmbeddedMap(
 
     val colors = MaterialTheme.colorScheme
     val metrics = LocalResources.current.displayMetrics
+    val assets = LocalContext.current.assets
 
     // Erst mit dem richtigen Ausschnitt, sonst fragt MapLibre zuerst Kacheln für den Golf von Guinea an.
     val hasViewport = shownViewport != null
@@ -118,10 +120,11 @@ fun EmbeddedMap(
 
     LaunchedEffect(style) {
         val currentStyle = style ?: return@LaunchedEffect
+        val germany = withContext(Dispatchers.IO) { readGermany(assets.open("radar/germany.txt")) }
         viewModel.radar.showPositions(
             read = { frame ->
                 val png = viewModel.radarPng(frame)
-                val bitmap = png?.let { decode(it) }
+                val bitmap = png?.let { decode(it, germany, hatch = colors.noData.toArgb()) }
                 if (png != null && bitmap == null) viewModel.onRadarUnreadable(frame)
                 bitmap
             },
@@ -169,14 +172,30 @@ fun EmbeddedMap(
     }
 }
 
-/** Liefert null, wenn die Datei beschädigt oder unvollständig ist. */
-private suspend fun decode(png: ByteArray): Bitmap? =
+/** Liefert das bereinigte Bild oder null, wenn die Datei beschädigt oder unvollständig ist. */
+private suspend fun decode(
+    png: ByteArray,
+    germany: BooleanArray,
+    hatch: Int,
+): Bitmap? =
     withContext(Dispatchers.Default) {
         try {
-            ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(png))) { decoder, _, _ ->
-                // An die Bildpunkte im Speicher der Grafikkarte käme MapLibre nicht heran.
-                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            val bitmap =
+                ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(png))) { decoder, _, _ ->
+                    // An die Bildpunkte im Speicher der Grafikkarte käme weder MapLibre noch cleanRadar heran.
+                    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                    decoder.isMutableRequired = true
+                }
+            // Auf eine andere Größe passt der Umriss Deutschlands nicht.
+            if (bitmap.width != RadarBounds.WIDTH || bitmap.height != RadarBounds.HEIGHT) {
+                bitmap.recycle()
+                return@withContext null
             }
+            val pixels = IntArray(bitmap.width * bitmap.height)
+            bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+            cleanRadar(pixels, germany, hatch)
+            bitmap.setPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+            bitmap
         } catch (_: IOException) {
             null
         }

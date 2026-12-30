@@ -45,6 +45,16 @@ Der DWD nimmt gelegentlich Orte auf oder streicht sie. Dieser Befehl schreibt `a
 python3 -I tools/build_weather_places.py
 ```
 
+## Fehlende Radardaten
+
+Der DWD zeichnet in jedes Radarbild eine magentafarbene Linie um seine Daten und Grau dahinter. Die App entfernt beides vor dem Anzeigen. Fehlen in Deutschland oder bis rund 15 km hinter der Grenze Daten, ist die Stelle schraffiert. Weiter außerhalb gibt es keinen Hinweis.
+
+Der Umriss mit diesem Streifen liegt in `app/src/main/assets/radar/germany.txt`, in den Bildpunkten des Radarbilds. Ändern sich dessen Grenzen oder Größe (`RadarBounds`), muss er neu entstehen. Dieser Befehl braucht nur Python ab 3.12 und Internet (13 MB):
+
+```sh
+python3 -I tools/build_germany_outline.py
+```
+
 ## Mitgelieferte Karte
 
 Die App bringt die Karte von Deutschland bis Zoomstufe 8 mit. Feinere Stufen lädt sie beim Hineinzoomen von [OpenFreeMap](https://openfreemap.org) und merkt sie sich.
@@ -78,6 +88,7 @@ python3 -I tools/build_map_package.py --styles /tmp/wradar-karte
 | Aufbau der Kacheln | © [OpenMapTiles](https://openmaptiles.org/) | [BSD-3-Clause, Gestaltung CC BY 4.0](https://github.com/openmaptiles/openmaptiles/blob/master/LICENSE.md) |
 | Kacheln, Schrift- und Symboldateien | [OpenFreeMap](https://openfreemap.org) | wie die jeweiligen Quellen |
 | Geländeschattierung | [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) | gemeinfrei |
+| Umriss Deutschlands für fehlende Radardaten | [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/), 1:10 Mio., Fassung 5.1.2 | gemeinfrei |
 | Kartenstil und Symbole | OSM Liberty in der Fassung von OpenFreeMap | siehe [style-LICENSE.md](app/src/main/assets/map/style-LICENSE.md) |
 | Farben | [Catppuccin](https://catppuccin.com/palette/), Latte und Mocha | [MIT](https://github.com/catppuccin/catppuccin/blob/main/LICENSE) |
 | Schrift der Karte | Noto Sans | [SIL Open Font License 1.1](app/src/main/assets/map/glyphs/LICENSE.md) |

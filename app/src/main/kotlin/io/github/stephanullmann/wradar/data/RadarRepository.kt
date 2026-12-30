@@ -32,13 +32,15 @@ class RadarImageMissingException(
 
 /**
  * Die Grenzen des Radarbilds in EPSG:3857, also in Metern der Mercator-Projektion. Sie sind fest, damit der DWD
- * den Kartenausschnitt nicht erfährt.
+ * den Kartenausschnitt nicht erfährt. Breite und Höhe sind die Bildpunkte dieser Fläche, einer ist rund 1 km groß.
  */
 object RadarBounds {
     const val WEST = 162893.98
     const val SOUTH = 5729950.33
     const val EAST = 2085194.01
     const val NORTH = 7602217.19
+    const val WIDTH = 1200
+    const val HEIGHT = 1169
 }
 
 class RadarRepository(
@@ -142,7 +144,7 @@ class RadarRepository(
                 "https://maps.dwd.de/geoserver/dwd/wms?service=WMS&version=1.3.0&request=GetMap" +
                     "&layers=dwd:Niederschlagsradar&styles=&format=image/png8&transparent=true&crs=EPSG:3857" +
                     "&bbox=${RadarBounds.WEST},${RadarBounds.SOUTH},${RadarBounds.EAST},${RadarBounds.NORTH}" +
-                    "&width=1200&height=1169&time=${frame.time}&dim_reference_time=${frame.run}",
+                    "&width=${RadarBounds.WIDTH}&height=${RadarBounds.HEIGHT}&time=${frame.time}&dim_reference_time=${frame.run}",
             ).toURL()
     }
 }
